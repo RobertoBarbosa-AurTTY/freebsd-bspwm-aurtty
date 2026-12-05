@@ -2,71 +2,76 @@
 
 # freebsd-bspwm-aurtty
 
-**De um FreeBSD limpo a um desktop bspwm Tokyo Night pronto para desenvolvimento, redes e segurança, com um único script.**
+**English** · [Português](README.pt-BR.md)
 
-![Licença: GPL-3.0](https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-blue.svg)
+**From a fresh FreeBSD install to a Tokyo Night bspwm desktop ready for development, networking and security, with a single script.**
+
+![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)
 ![FreeBSD 14 | 15](https://img.shields.io/badge/FreeBSD-14%20%7C%2015-AB2B28?logo=freebsd&logoColor=white)
 ![Shell: POSIX sh](https://img.shields.io/badge/shell-POSIX%20sh-4EAA25.svg)
 ![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)
 
-![Área de trabalho](docs/screenshots/desktop-v4.png)
+![Desktop](docs/screenshots/desktop-v4.png)
 
-[Instalação](#-instalação) ·
-[O que vem](#-o-que-vem-instalado) ·
-[Uso diário](#-uso-diário) ·
-[Como funciona](#-como-funciona) ·
-[Problemas](#-solução-de-problemas) ·
-[Contribuir](#-contribuindo)
+[Install](#-installation) ·
+[What you get](#-whats-included) ·
+[Daily use](#-daily-use) ·
+[How it works](#-how-it-works) ·
+[Troubleshooting](#-troubleshooting) ·
+[Contributing](#-contributing)
 
 </div>
 
 ---
 
-## ✨ Destaques
+## ✨ Highlights
 
-- **Um comando, desktop completo.** Xorg, bspwm, polybar, picom, rofi, LightDM, Firefox, Thunar e AstroNvim, com o tema **Emilia** do [gh0stzk](https://github.com/gh0stzk/dotfiles) adaptado ao FreeBSD.
-- **Instalador com TUI.** Menus em `bsddialog` (do sistema base), com detecção de VM e de BIOS/UEFI para sugerir o driver de vídeo.
-- **Bancos sem Docker.** O `devdb` sobe PostgreSQL, MariaDB, Valkey e MongoDB, cada um na sua jail.
-- **Atualização com volta.** O `atualizar` cria um boot environment ZFS antes de cada upgrade. Se algo quebrar, `atualizar --voltar` desfaz.
-- **Reprodutível.** Tudo que vem de fora do `pkg` tem versão e SHA-256 fixados. O script mantém log da instalação e backup das configs antigas.
-- **Terminal caprichado.** bash + oh-my-bash + ble.sh + fzf-tab, com uma figura do universo animada a cada terminal novo.
+- **One command, full desktop.** Xorg, bspwm, polybar, picom, rofi, LightDM, Firefox, Thunar and AstroNvim, with [gh0stzk](https://github.com/gh0stzk/dotfiles)'s **Emilia** theme ported to FreeBSD.
+- **TUI installer.** Menus built with `bsddialog` (from the base system), with VM and BIOS/UEFI detection to suggest the right video driver.
+- **Databases without Docker.** `devdb` runs PostgreSQL, MariaDB, Valkey and MongoDB, each in its own jail.
+- **Upgrades you can undo.** `atualizar` creates a ZFS boot environment before every upgrade. If something breaks, `atualizar --voltar` rolls it back.
+- **Reproducible.** Everything that doesn't come from `pkg` has a pinned version and SHA-256. The script logs the whole install and backs up your old configs.
+- **A polished terminal.** bash + oh-my-bash + ble.sh + fzf-tab, with an animated cosmic figure in every new terminal.
 
-### Para quem é
+### Who it's for
 
-| Perfil | Uso |
+| Profile | Use |
 |---|---|
-| 🎓 **Estudantes** de Redes e Segurança da Informação | Laboratório local para estudar SO, shell, protocolos, bancos e isolamento por jails |
-| 🛠️ **Profissionais** de redes e sistemas | Estação FreeBSD pronta, com clientes de banco e HTTP, tmux, git e ferramentas de rede |
-| 😈 **Entusiastas** do FreeBSD | Desktop moderno sem montar tudo à mão a cada instalação |
+| 🎓 **Students** of networking and information security | A local lab to learn OS internals, shell, protocols, databases and jail isolation |
+| 🛠️ **Network and systems professionals** | A ready FreeBSD workstation with database and HTTP clients, tmux, git and network tools |
+| 😈 **FreeBSD enthusiasts** | A modern desktop without building everything by hand on every install |
 
 > [!NOTE]
-> É uma **estação de estudo e desenvolvimento**, não um appliance endurecido. O script **não configura firewall** (para isso, use o `pf`, descrito no capítulo *Firewalls* do Handbook). Os bancos do `devdb` usam credenciais de desenvolvimento e devem ficar só na máquina local.
+> This is a **study and development workstation**, not a hardened appliance. The script **does not configure a firewall** (use `pf` for that, as described in the *Firewalls* chapter of the Handbook). `devdb` databases use development credentials and must stay on the local machine.
+
+> [!TIP]
+> Some command names and installer prompts are in Portuguese (`atualizar` = *update*, `devdb criar` = *create*). Every one of them is translated below.
 
 ---
 
-## 📸 Capturas
+## 📸 Screenshots
 
-| Instalador (`bsddialog`) | Tela de login (LightDM `AurTTY-Login`) |
+| Installer (`bsddialog`) | Login screen (LightDM `AurTTY-Login`) |
 |---|---|
-| ![Instalador](docs/screenshots/installer-v4.png) | ![Tela de login](docs/screenshots/login-v2.png) |
-| **Menu de aplicativos** (`super + espaço`) | **Terminal** (saudação do universo + fastfetch) |
-| ![Menu do rofi](docs/screenshots/menu-v4.png) | ![Terminal](docs/screenshots/terminal-v4.png) |
+| ![Installer](docs/screenshots/installer-v4.png) | ![Login screen](docs/screenshots/login-v2.png) |
+| **App launcher** (`super + space`) | **Terminal** (cosmic greeting + fastfetch) |
+| ![rofi menu](docs/screenshots/menu-v4.png) | ![Terminal](docs/screenshots/terminal-v4.png) |
 
-<sub>Capturas em VM QEMU, 1920x1080, sem aceleração de vídeo.</sub>
+<sub>Screenshots taken in a QEMU VM, 1920x1080, without video acceleration.</sub>
 
 ---
 
-## 🚀 Instalação
+## 🚀 Installation
 
-### Requisitos
+### Requirements
 
-- **FreeBSD 14.x ou 15.x (amd64)** recém-instalado, com internet e acesso **root**.
-- Alguns GB livres para Xorg, Firefox e o toolchain.
-- **ZFS recomendado**: só com ele dá para desfazer uma atualização. Em UFS tudo funciona, mas sem rollback.
+- **FreeBSD 14.x or 15.x (amd64)**, freshly installed, with internet access and **root**.
+- A few GB free for Xorg, Firefox and the toolchain.
+- **ZFS recommended**: rollback only works on ZFS. Everything else works on UFS, just without rollback.
 
-### Em 4 comandos
+### In 4 commands
 
-Como `root`:
+As `root`:
 
 ```sh
 pkg install -y git
@@ -75,293 +80,293 @@ cd freebsd-bspwm-aurtty
 sh install.sh
 ```
 
-Responda às perguntas, espere terminar e rode `reboot`. Com o LightDM, a tela de login aparece sozinha.
+Answer the questions, wait for it to finish and run `reboot`. With LightDM, the login screen comes up on its own.
 
 <details>
-<summary><b>Perguntas que o instalador faz</b></summary>
+<summary><b>Questions the installer asks</b></summary>
 
-| Pergunta | Padrão | Observações |
+| Question | Default | Notes |
 |---|---|---|
-| Usuário (existente ou novo) | — | Usuário novo entra nos grupos `wheel` e `video` |
-| Senha do usuário | — | Só para usuário novo, com confirmação |
-| Layout do teclado | `br` (ABNT2) | Gravado em `xorg.conf.d/10-teclado.conf` |
-| Driver de vídeo | detectado | `vesa` (VM com BIOS), `scfb` (UEFI sem driver), `drm-kmod` (Intel/AMD) ou `nvidia-driver` |
-| Como entrar | LightDM | Tela gráfica, login no `ttyv0` com autostart ou manual (`startx`) |
-| Terminal estilo AurTTY | sim | bash + oh-my-bash (powerline) + ble.sh + fzf-tab |
-| Ferramentas de dev backend | sim | Pacotes de dev e redes + `devdb` |
+| User (existing or new) | — | A new user is added to the `wheel` and `video` groups |
+| User password | — | Only for a new user, with confirmation |
+| Keyboard layout | `br` (ABNT2) | Written to `xorg.conf.d/10-teclado.conf`; pick `us` or any other layout |
+| Video driver | detected | `vesa` (VM with BIOS), `scfb` (UEFI without a driver), `drm-kmod` (Intel/AMD) or `nvidia-driver` |
+| How to log in | LightDM | Graphical login, autostart on `ttyv0`, or manual (`startx`) |
+| AurTTY-style terminal | yes | bash + oh-my-bash (powerline) + ble.sh + fzf-tab |
+| Backend dev tools | yes | Dev and networking packages + `devdb` |
 
-Sem terminal interativo, ou com `AURTTY_TEXTO=1 sh install.sh`, as mesmas perguntas aparecem em texto simples.
+Without an interactive terminal, or with `AURTTY_TEXTO=1 sh install.sh`, the same questions are asked in plain text.
 
 </details>
 
 <details>
-<summary><b>Depois de instalar</b></summary>
+<summary><b>After installing</b></summary>
 
-- O log completo fica em **`/var/log/freebsd-bspwm-aurtty.log`**.
-- O script mostra cada pacote como `ok` ou `falhou` e lista as falhas no fim, sem abortar a instalação. Instale os pacotes que faltarem com `pkg install <pacote>`.
-- As configs antigas de `~/.config` vão para `~/.config-backup-<data>`. Um `.bashrc` antigo também é guardado.
-- Em Intel/AMD e NVIDIA, o driver só carrega no próximo boot.
+- The full log is at **`/var/log/freebsd-bspwm-aurtty.log`**.
+- The script reports each package as `ok` or `falhou` (*failed*) and lists the failures at the end, without aborting. Install any missing package with `pkg install <package>`.
+- Your old `~/.config` goes to `~/.config-backup-<date>`. An existing `.bashrc` is backed up too.
+- On Intel/AMD and NVIDIA, the driver only loads after the next boot.
 
 </details>
 
-### Atualizar uma máquina já instalada
+### Updating an existing install
 
-Quando o repositório muda, não precisa reinstalar. Como root:
+When the repository changes, there's no need to reinstall. As root:
 
 ```sh
-aurtty-update        # git pull + mostra as novidades + sh install.sh --atualizar
+aurtty-update        # git pull + show what's new + sh install.sh --atualizar
 ```
 
-Depois, saia e entre de novo na sessão, ou recarregue com `super + alt + r`. Não precisa reiniciar.
+Then log out and back in, or reload with `super + alt + r`. No reboot needed.
 
 <details>
-<summary><b>O que o <code>--atualizar</code> faz</b></summary>
+<summary><b>What <code>--atualizar</code> does</b></summary>
 
-- **Não faz perguntas:** usa as respostas salvas em `/usr/local/etc/freebsd-bspwm-aurtty.conf`. Mostra um resumo com **Atualizar** ou **Mudar opções**.
-- **Instala só os pacotes novos** da lista.
-- **Reaplica configs, temas, fontes e scripts.** Antes, as configs atuais vão para `~/.config-backup-<data>`. Se você mudou algo à mão, copie de lá.
-- **Não mexe** em usuário nem em senha.
-- **Remove o firewall de versões antigas:** se o `/etc/pf.conf` foi criado por este projeto, ele é apagado e o pf desligado. Um `pf.conf` seu fica como está.
-- Instalações antigas, sem o arquivo de respostas, fazem as perguntas na primeira vez (precisa de terminal: console ou `ssh -t`).
+- **Asks nothing:** it reuses the answers saved in `/usr/local/etc/freebsd-bspwm-aurtty.conf` and shows a summary with **Update** or **Change options**.
+- **Installs only the new packages** on the list.
+- **Reapplies configs, themes, fonts and scripts.** Your current configs go to `~/.config-backup-<date>` first. If you changed something by hand, copy it back from there.
+- **Doesn't touch** users or passwords.
+- **Removes the firewall from older versions:** if `/etc/pf.conf` was created by this project, it's deleted and pf is turned off. A `pf.conf` of your own is left alone.
+- Old installs without the answers file ask the questions the first time (this needs a terminal: the console or `ssh -t`).
 
-Passo a passo manual: `cd <pasta do clone> && git pull && sh install.sh --atualizar`. Ajuda: `sh install.sh --help`.
+Manual steps: `cd <clone dir> && git pull && sh install.sh --atualizar`. Help: `sh install.sh --help`.
 
 </details>
 
 ---
 
-## 📦 O que vem instalado
+## 📦 What's included
 
-| Camada | Componentes |
+| Layer | Components |
 |---|---|
-| Sessão | Xorg, bspwm, sxhkd |
-| Barra e composição | polybar (`bar07`), picom |
-| Launcher e menu | rofi, jgmenu |
-| Notificações e clipboard | dunst, clipcat |
-| Login | LightDM com tema próprio `AurTTY-Login` |
+| Session | Xorg, bspwm, sxhkd |
+| Bar and compositor | polybar (`bar07`), picom |
+| Launcher and menu | rofi, jgmenu |
+| Notifications and clipboard | dunst, clipcat |
+| Login | LightDM with the custom `AurTTY-Login` theme |
 | Terminal | alacritty + bash, oh-my-bash, ble.sh, fzf-tab, eza, zoxide, fzf |
 | Editor | Neovim + AstroNvim |
-| Apps | Firefox (tema escuro, sem patrocinados), Thunar, gsimplecal |
-| Áudio | pulseaudio, pavucontrol, pamixer, playerctl |
-| Utilitários | feh, maim, xclip, xdotool, jq, ImageMagick7, i3lock-color |
-| Aparência | GTK TokyoNight-zk, ícones TokyoNight-SE, cursor Qogirr-Dark, JetBrainsMono Nerd Font |
+| Apps | Firefox (dark theme, no sponsored content), Thunar, gsimplecal |
+| Audio | pulseaudio, pavucontrol, pamixer, playerctl |
+| Utilities | feh, maim, xclip, xdotool, jq, ImageMagick7, i3lock-color |
+| Look and feel | TokyoNight-zk GTK theme, TokyoNight-SE icons, Qogirr-Dark cursor, JetBrainsMono Nerd Font |
 
-**Ferramentas de desenvolvimento e redes** (opcionais, ligadas por padrão):
+**Development and networking tools** (optional, on by default):
 
-| Categoria | Ferramentas |
+| Category | Tools |
 |---|---|
-| Versionamento e terminal | lazygit, tmux, gh, mise, uv |
-| HTTP e dados | xh, httpie, jq, yq |
-| Linguagens | python3, node22 + npm, deno |
-| Clientes de banco | sqlite3, `psql`, `pgcli`, MariaDB/MySQL, `valkey-cli` |
-| Qualidade | shellcheck, pre-commit |
-| Bancos locais | Bastille + `devdb` |
+| Version control and terminal | lazygit, tmux, gh, mise, uv |
+| HTTP and data | xh, httpie, jq, yq |
+| Languages | python3, node22 + npm, deno |
+| Database clients | sqlite3, `psql`, `pgcli`, MariaDB/MySQL, `valkey-cli` |
+| Code quality | shellcheck, pre-commit |
+| Local databases | Bastille + `devdb` |
 
 ---
 
-## 🧭 Uso diário
+## 🧭 Daily use
 
-### Atalhos principais
+### Main shortcuts
 
-| Atalho | Ação | | Atalho | Ação |
+| Shortcut | Action | | Shortcut | Action |
 |---|---|---|---|---|
-| `super + Return` | terminal | | `super + 1..9` | ir para a área de trabalho |
-| `super + space` | lançador (rofi) | | `super + ctrl + 1..9` | mandar janela para a área |
-| `super + b` | Firefox | | `super + shift + t / a / f` | lado a lado / flutuante / tela cheia |
-| `super + f` | Thunar | | `super + alt + setas` | mudar o foco |
-| `super + e` | editor | | `alt + Tab` | trocar de janela |
-| `super + x` | fechar janela | | `super + alt + w` | trocar o wallpaper |
-| `super + alt + r` | recarregar o bspwm | | `super + Escape` | recarregar os atalhos |
+| `super + Return` | terminal | | `super + 1..9` | go to workspace |
+| `super + space` | launcher (rofi) | | `super + ctrl + 1..9` | send window to workspace |
+| `super + b` | Firefox | | `super + shift + t / a / f` | tiled / floating / fullscreen |
+| `super + f` | Thunar | | `super + alt + arrows` | move focus |
+| `super + e` | editor | | `alt + Tab` | switch window |
+| `super + x` | close window | | `super + alt + w` | change wallpaper |
+| `super + alt + r` | reload bspwm | | `super + Escape` | reload shortcuts |
 
-A lista completa fica em **`alt + F1`**.
+The full list is on **`alt + F1`**.
 
-### Painéis da barra
+### Bar panels
 
-Os módulos da barra abrem ferramentas numa janela flutuante:
+Bar modules open tools in a floating window:
 
-| Clique em | Abre | Para quê |
+| Click on | Opens | For |
 |---|---|---|
-| RAM | `btop` | processos e gráficos de CPU e RAM (`k` encerra) |
-| Disco | Netdata no navegador | uso, leitura/escrita e latência dos discos, com histórico |
-| Disco (botão direito) | `ncdu` | pastas que mais ocupam em `/` (`d` apaga) |
-| Relógio | `gsimplecal` | calendário |
+| RAM | `btop` | processes and CPU/RAM graphs (`k` kills) |
+| Disk | Netdata in the browser | disk usage, read/write and latency, with history |
+| Disk (right click) | `ncdu` | largest folders under `/` (`d` deletes) |
+| Clock | `gsimplecal` | calendar |
 
-O módulo de rede mostra a velocidade da interface padrão, atualizada a cada 3 s.
+The network module shows the speed of the default interface, refreshed every 3 s.
 
 <details>
-<summary><b>Notas sobre Netdata e ncdu</b></summary>
+<summary><b>Notes on Netdata and ncdu</b></summary>
 
-- O Netdata roda como serviço, escuta só em `127.0.0.1:19999` e usa de 70 a 200 MB de RAM. Se estiver parado, o clique abre o `ncdu`. Para remover: `sysrc -x netdata_enable; service netdata stop; pkg delete netdata`.
-- O projeto usa `ncdu` e não `gdu`: o pacote `gdu` conflita com o `coreutils` (os dois instalam `/usr/local/bin/gdu`). O `pkg` remove o `coreutils` para instalá-lo, e isso quebra os shims.
+- Netdata runs as a service, listens only on `127.0.0.1:19999` and uses 70 to 200 MB of RAM. If it's stopped, the click opens `ncdu` instead. To remove it: `sysrc -x netdata_enable; service netdata stop; pkg delete netdata`.
+- The project uses `ncdu` rather than `gdu`: the `gdu` package conflicts with `coreutils` (both install `/usr/local/bin/gdu`). `pkg` removes `coreutils` to install it, which breaks the shims.
 
 </details>
 
 ### Terminal
 
-Cada terminal novo sorteia uma figura procedural em blocos coloridos, gerada sem fotos (`extras/bash/universo/`): Andrômeda, Pilares da Criação, TON 618, Nebulosa do Caranguejo, Eta Carinae, VY Canis Majoris, Júpiter, Marte, Saturno e 55 Cancri e. Ela anima até o primeiro comando, com informações do sistema ao lado.
+Every new terminal picks a procedural figure drawn in colored blocks, generated without photos (`extras/bash/universo/`): Andromeda, Pillars of Creation, TON 618, Crab Nebula, Eta Carinae, VY Canis Majoris, Jupiter, Mars, Saturn and 55 Cancri e. It animates until your first command, with system info alongside.
 
-| Quero… | Faça |
+| I want to… | Do |
 |---|---|
-| parar a animação | `figura off` |
-| fixar uma figura | `FIGURA_FIXA=<pasta>` |
-| desligar a saudação | `FIGURA=0` |
-| esconder só as informações | `FIGURA_INFO=0` |
+| stop the animation | `figura off` |
+| pin one figure | `FIGURA_FIXA=<folder>` |
+| turn the greeting off | `FIGURA=0` |
+| hide only the system info | `FIGURA_INFO=0` |
 
-Também: `TAB` abre o fzf com prévia (`eza` para pastas, `bat` para arquivos), `Ctrl+R` busca no histórico e `Ctrl+T` em arquivos. O `root` continua com `/bin/sh`; no `su -` interativo, entra no bash com o mesmo tema.
+Also: `TAB` opens fzf with a preview (`eza` for folders, `bat` for files), `Ctrl+R` searches history and `Ctrl+T` searches files. `root` keeps `/bin/sh`; an interactive `su -` drops into bash with the same theme.
 
-### `devdb`: bancos em jails
+### `devdb`: databases in jails
 
-O FreeBSD não tem Docker. O `devdb` cria uma jail **thin** do Bastille para cada banco, acessível em `127.0.0.1`:
+FreeBSD has no Docker. `devdb` creates a **thin** Bastille jail for each database, reachable at `127.0.0.1`:
 
 ```sh
-devdb criar postgres     # ou mysql, valkey, mongo
-devdb lista              # bancos e estado
-devdb shell <banco>
-devdb parar | iniciar | apagar <banco>
+devdb criar postgres     # create; also mysql, valkey, mongo
+devdb lista              # list databases and their state
+devdb shell <db>
+devdb parar | iniciar | apagar <db>     # stop | start | delete
 ```
 
-| Banco | Porta | Conexão |
+| Database | Port | Connection |
 |---|---|---|
-| PostgreSQL 17 | 5432 | `psql -h 127.0.0.1 -U postgres` (sem senha) |
+| PostgreSQL 17 | 5432 | `psql -h 127.0.0.1 -U postgres` (no password) |
 | MariaDB 11.4 | 3306 | `mysql://dev:dev@127.0.0.1:3306` |
 | Valkey (Redis) | 6379 | `redis://127.0.0.1:6379` |
 | MongoDB 7 | 27017 | `mongodb://127.0.0.1:27017` |
 
 <details>
-<summary><b>Detalhes do devdb</b></summary>
+<summary><b>devdb details</b></summary>
 
-- Cada banco vira a jail `devdb-<banco>` em `/usr/local/bastille/jails/`, com filesystem e processos isolados.
-- A jail usa a rede do host. O MariaDB fica preso a `127.0.0.1`; os outros usam a escuta local padrão. **Não exponha essas portas na rede.**
-- Antes de criar, o script checa a porta com `sockstat -4l -p` e recusa se ela estiver em uso.
-- O PostgreSQL recebe `sysvshm`, `sysvsem` e `sysvmsg` próprios da jail.
-- As jails sobem no boot (`bastille_enable=YES`).
-- O primeiro `criar` baixa o sistema base da versão do host, uma vez por versão.
-- Precisa de root, pedido via `su`. Log em `/var/log/devdb.log`.
+- Each database becomes the jail `devdb-<db>` under `/usr/local/bastille/jails/`, with its own filesystem and processes.
+- The jail shares the host network. MariaDB is bound to `127.0.0.1`; the others use their default local listener. **Don't expose these ports to the network.**
+- Before creating a jail, the script checks the port with `sockstat -4l -p` and refuses if it's in use.
+- PostgreSQL gets its own `sysvshm`, `sysvsem` and `sysvmsg` inside the jail.
+- Jails start at boot (`bastille_enable=YES`).
+- The first `criar` downloads the base system for the host's version, once per version.
+- Needs root, requested via `su`. Log at `/var/log/devdb.log`.
 
 > [!WARNING]
-> Credenciais padrão, sem TLS: feito para laboratório. Jails isolam processos e arquivos, mas não substituem firewall, segmentação de rede ou hardening.
+> Default credentials, no TLS: built for a lab. Jails isolate processes and files, but they don't replace a firewall, network segmentation or hardening.
 
 </details>
 
-### `atualizar`: sistema e pacotes com rollback
+### `atualizar`: system and package upgrades with rollback
 
 ```sh
-atualizar            # atualiza o FreeBSD e os pacotes
-atualizar --lista    # lista as cópias (boot environments)
-atualizar --voltar   # volta para a cópia mais recente e pede reboot
+atualizar            # upgrade FreeBSD and packages
+atualizar --lista    # list snapshots (boot environments)
+atualizar --voltar   # roll back to the latest snapshot and ask for a reboot
 ```
 
-- Em **ZFS**, cria antes o boot environment `antes-<data>` e mantém os 5 mais recentes. Também dá para voltar pelo menu do boot (opção 8).
-- Em **UFS**, avisa que não há cópia e pede confirmação.
-- Detecta **pkgbase** e usa `pkg upgrade`; senão, usa `freebsd-update` + `pkg upgrade`.
+- On **ZFS**, it first creates the boot environment `antes-<date>` (*before-*) and keeps the 5 most recent. You can also roll back from the boot menu (option 8).
+- On **UFS**, it warns that there's no snapshot and asks for confirmation.
+- Detects **pkgbase** and uses `pkg upgrade`; otherwise it uses `freebsd-update` + `pkg upgrade`.
 
-### Personalização
+### Customization
 
-- **Paleta de fogo na barra:** em `~/.config/bspwm/bars/bar07/config.ini`, troque `include-file = ../colors.ini` por `include-file = fogo.ini`.
-- **Wallpapers:** **FreeBSD dark** (padrão) e uma homenagem ao ArchBSD/PacBSD, além dos do Emilia, em `super + alt + w`.
+- **Fire palette on the bar:** in `~/.config/bspwm/bars/bar07/config.ini`, replace `include-file = ../colors.ini` with `include-file = fogo.ini`.
+- **Wallpapers:** **FreeBSD dark** (default) and a tribute to ArchBSD/PacBSD, plus the Emilia ones, on `super + alt + w`.
 
 ---
 
-## 🧩 Como funciona
+## 🧩 How it works
 
 ```
-FreeBSD 14/15 (ZFS ou UFS)
+FreeBSD 14/15 (ZFS or UFS)
 │
-├── Xorg + driver de vídeo (vesa | scfb | drm-kmod | nvidia)
-│   └── LightDM (AurTTY-Login)  ou  autostart no ttyv0  ou  startx
-│       └── bspwm (tema Emilia / Tokyo Night)
-│           ├── sxhkd            atalhos
-│           ├── polybar bar07    barra superior
-│           ├── picom            composição
-│           ├── rofi / jgmenu    launcher e menu
-│           ├── dunst / clipcat  notificações e clipboard
+├── Xorg + video driver (vesa | scfb | drm-kmod | nvidia)
+│   └── LightDM (AurTTY-Login)  or  autostart on ttyv0  or  startx
+│       └── bspwm (Emilia theme / Tokyo Night)
+│           ├── sxhkd            shortcuts
+│           ├── polybar bar07    top bar
+│           ├── picom            compositor
+│           ├── rofi / jgmenu    launcher and menu
+│           ├── dunst / clipcat  notifications and clipboard
 │           ├── alacritty        bash + oh-my-bash + ble.sh + fzf-tab
 │           └── apps             Firefox, Thunar, AstroNvim
 │
-└── Bastille (jails thin)
-    └── devdb-<banco>            PostgreSQL | MariaDB | Valkey | MongoDB
+└── Bastille (thin jails)
+    └── devdb-<db>               PostgreSQL | MariaDB | Valkey | MongoDB
 ```
 
-Os scripts do tema Emilia esperam um Linux (coreutils GNU, `iproute2`, `/sys`, `systemctl`). Em vez de mudar o sistema, o projeto põe **shims** em `freebsd-bin/`, no início do `PATH` da sessão.
+The Emilia theme scripts expect Linux (GNU coreutils, `iproute2`, `/sys`, `systemctl`). Instead of changing the system, the project puts **shims** in `freebsd-bin/`, at the front of the session's `PATH`.
 
 <details>
-<summary><b>Etapas do <code>install.sh</code></b></summary>
+<summary><b><code>install.sh</code> stages</b></summary>
 
-O script roda com `set -eu`, nesta ordem:
+The script runs with `set -eu`, in this order:
 
-| # | Etapa | O que acontece |
+| # | Stage | What happens |
 |---|---|---|
-| 1 | Pré-checagem | Confirma FreeBSD, root e a pasta `dotfiles/` |
-| 2 | Perguntas | Usuário, senha, teclado, vídeo, login, terminal e ferramentas de dev |
-| 3 | Pacotes | `pkg bootstrap` + `pkg update`; instala base, vídeo e dev; registra falhas por pacote |
-| 4 | Sistema | dbus, módulo de vídeo em `kld_list`, `xorg.conf.d` de teclado e driver |
-| 5 | Usuário | Cria com `pw` ou adiciona a `wheel` e `video` |
-| 6 | Aparência | Temas GTK, ícones e cursor (com SHA-256), fontes |
-| 7 | Dotfiles | Copia para `~/.config`, com backup das configs antigas |
-| 8 | AstroNvim | Template oficial em commit fixado |
-| 9 | Login | LightDM com tema, sessão `bspwm (AurTTY)` e regras de polkit |
-| 10 | Terminal | oh-my-bash, ble.sh, fzf-tab, eza, zoxide, saudação, `.bashrc` |
-| 11 | Operação | `atualizar`, `aurtty-update`, `aurtty-painel`, `devdb`; Bastille no boot |
-| 12 | Ajustes | Picom em `xrender` para vesa/scfb; remove pf antigo; resume avisos |
+| 1 | Pre-check | Confirms FreeBSD, root and the `dotfiles/` folder |
+| 2 | Questions | User, password, keyboard, video, login, terminal and dev tools |
+| 3 | Packages | `pkg bootstrap` + `pkg update`; installs base, video and dev; records failures per package |
+| 4 | System | dbus, video module in `kld_list`, keyboard and driver `xorg.conf.d` |
+| 5 | User | Creates it with `pw` or adds it to `wheel` and `video` |
+| 6 | Look and feel | GTK themes, icons and cursor (with SHA-256), fonts |
+| 7 | Dotfiles | Copies to `~/.config`, backing up old configs |
+| 8 | AstroNvim | Official template at a pinned commit |
+| 9 | Login | LightDM with theme, `bspwm (AurTTY)` session and polkit rules |
+| 10 | Terminal | oh-my-bash, ble.sh, fzf-tab, eza, zoxide, greeting, `.bashrc` |
+| 11 | Operations | `atualizar`, `aurtty-update`, `aurtty-painel`, `devdb`; Bastille at boot |
+| 12 | Tweaks | Picom on `xrender` for vesa/scfb; removes old pf config; summarizes warnings |
 
 </details>
 
 <details>
-<summary><b>Shims de <code>freebsd-bin/</code></b></summary>
+<summary><b><code>freebsd-bin/</code> shims</b></summary>
 
-Vários dependem do pacote **`coreutils`** (`gdate`, `gnustat`, `gshuf`). Se ele for removido, a barra e o seletor de wallpaper param.
+Several of them depend on the **`coreutils`** package (`gdate`, `gnustat`, `gshuf`). If it's removed, the bar and the wallpaper picker stop working.
 
-| Shim | Substitui | Como |
+| Shim | Replaces | How |
 |---|---|---|
 | `sed`, `date` | GNU sed/date | `gsed`, `gdate` |
-| `stat`, `shuf`, `tac` | coreutils | versões GNU (`stat` → `gnustat`) |
-| `flock` | util-linux | aceita só `flock <fd>` e ignora a trava |
+| `stat`, `shuf`, `tac` | coreutils | GNU versions (`stat` → `gnustat`) |
+| `flock` | util-linux | accepts only `flock <fd>` and ignores the lock |
 | `systemctl` | systemd | `poweroff`, `reboot`, `suspend` via ConsoleKit2 |
-| `uptime -p` | procps | calcula a partir de `kern.boottime` |
-| `pidof` | procps | sobre `pgrep -x` |
+| `uptime -p` | procps | computed from `kern.boottime` |
+| `pidof` | procps | built on `pgrep -x` |
 | `ip route show default` | iproute2 | `route -n get default` |
-| `NetStatus` | `internal/network` da polybar | `netstat -I` na interface padrão |
-| `FsUsage` | `internal/fs` da polybar | `df -h` |
+| `NetStatus` | polybar's `internal/network` | `netstat -I` on the default interface |
+| `FsUsage` | polybar's `internal/fs` | `df -h` |
 
 </details>
 
 <details>
-<summary><b>Versões e checksums fixados</b></summary>
+<summary><b>Pinned versions and checksums</b></summary>
 
-Tudo que vem de fora do FreeBSD tem versão e SHA-256 no topo do `install.sh`. A função `baixar_verificado` aborta se o checksum não conferir.
+Everything that comes from outside FreeBSD has a version and SHA-256 at the top of `install.sh`. The `baixar_verificado` (*verified download*) function aborts if a checksum doesn't match.
 
-| Recurso | Fixação |
+| Resource | Pin |
 |---|---|
-| Dotfiles do gh0stzk | commit `793f584` (arquivo `UPSTREAM`) |
+| gh0stzk dotfiles | commit `793f584` (`UPSTREAM` file) |
 | JetBrainsMono Nerd Font | `v3.4.0` + SHA-256 |
 | oh-my-bash | commit `abf8461` + SHA-256 |
 | ble.sh | `v0.4.0-devel3` + SHA-256 |
 | fzf-tab-completion | commit `7014e0a` + SHA-256 |
-| Template AstroNvim | commit `49a7161` + SHA-256 |
-| Tema GTK, ícones e cursor | pacotes do gh0stzk + SHA-256 |
+| AstroNvim template | commit `49a7161` + SHA-256 |
+| GTK theme, icons and cursor | gh0stzk packages + SHA-256 |
 
-Os pacotes do `pkg` vêm do repositório oficial e não são fixados pelo projeto.
+`pkg` packages come from the official repository and are not pinned by the project.
 
 </details>
 
 <details>
-<summary><b>Estrutura do repositório</b></summary>
+<summary><b>Repository layout</b></summary>
 
 ```
 freebsd-bspwm-aurtty/
-├── install.sh            instalador POSIX sh
-├── UPSTREAM              URL + commit dos dotfiles do gh0stzk
-├── dotfiles/             GERADO por tools/sincronizar-upstream.sh (não editar)
+├── install.sh            POSIX sh installer
+├── UPSTREAM              URL + commit of the gh0stzk dotfiles
+├── dotfiles/             GENERATED by tools/sincronizar-upstream.sh (do not edit)
 │   ├── config/           bspwm, polybar, rofi, dunst, picom, alacritty...
 │   ├── home/             .gtkrc-2.0, .icons
 │   └── fonts/
-├── extras/               peças próprias do projeto
+├── extras/               the project's own pieces
 │   ├── bash/             bashrc, fzf-tab-preview, universo/
 │   ├── bin/              atualizar, devdb, aurtty-update, aurtty-painel
-│   ├── installer/        tema do bsddialog
-│   ├── lightdm/          tema e avatar da tela de login
+│   ├── installer/        bsddialog theme
+│   ├── lightdm/          login screen theme and avatar
 │   ├── walls/ fonts/ arte/ polybar/ firefox/ gsimplecal/ dock/
-├── freebsd-bin/          shims GNU/Linux → FreeBSD
+├── freebsd-bin/          GNU/Linux → FreeBSD shims
 ├── tools/                sincronizar-upstream.sh, gerar-wallpapers.py, gerar-icone-aurtty.py
 └── docs/screenshots/
 ```
@@ -370,68 +375,68 @@ freebsd-bspwm-aurtty/
 
 ---
 
-## 🩺 Solução de problemas
+## 🩺 Troubleshooting
 
-Primeiro passo: `grep -i erro /var/log/freebsd-bspwm-aurtty.log`.
+First step: `grep -i erro /var/log/freebsd-bspwm-aurtty.log` (the log is in Portuguese; `erro` = *error*).
 
-| Sintoma | O que fazer |
+| Symptom | What to do |
 |---|---|
-| Pacotes falharam no fim | Veja o log e instale com `pkg install` |
-| Driver de vídeo não carregou | Reinicie; confira `kldstat` e `sysrc -n kld_list` |
-| Barra mostra `gdate: not found` ou o seletor de wallpaper fica sem miniaturas | O `coreutils` sumiu (em geral, por causa do `gdu`): `pkg install -y coreutils` |
-| Retângulos atrás dos ícones, terminal sem transparência | O picom não está rodando: `pgrep picom` e `~/.xsession-errors`. Se o `picom.conf` corrompeu, copie de novo de `dotfiles/config/bspwm/config/picom/` |
-| Cores ou transparência estranhas em VM | Esperado sem GPU: confira se o picom está em `xrender` |
-| LightDM não aparece | `sysrc -n lightdm_enable`, `service lightdm status`, `/var/log/lightdm/` |
-| Tema ou avatar errado no login | `/usr/local/etc/lightdm/lightdm-gtk-greeter.conf` |
-| Terminal sem tema | O shell precisa ser bash: `echo $SHELL` |
-| `devdb` falha | `/var/log/devdb.log`, `bastille list`, `sockstat -4l` |
-| Jail não volta no boot | `sysrc -n bastille_enable` deve dar `YES` |
-| Atualização quebrou algo | `atualizar --voltar` + `reboot` (ZFS), ou opção 8 no boot |
-| Quero minhas configs antigas | `~/.config-backup-<data>` |
+| Packages failed at the end | Check the log and install them with `pkg install` |
+| Video driver didn't load | Reboot; check `kldstat` and `sysrc -n kld_list` |
+| Bar shows `gdate: not found`, or the wallpaper picker has no thumbnails | `coreutils` is gone (usually because of `gdu`): `pkg install -y coreutils` |
+| Rectangles behind icons, no terminal transparency | picom isn't running: check `pgrep picom` and `~/.xsession-errors`. If `picom.conf` got corrupted, copy it again from `dotfiles/config/bspwm/config/picom/` |
+| Odd colors or transparency in a VM | Expected without a GPU: make sure picom is on `xrender` |
+| LightDM doesn't show up | `sysrc -n lightdm_enable`, `service lightdm status`, `/var/log/lightdm/` |
+| Wrong theme or avatar on the login screen | `/usr/local/etc/lightdm/lightdm-gtk-greeter.conf` |
+| Terminal has no theme | The shell must be bash: `echo $SHELL` |
+| `devdb` fails | `/var/log/devdb.log`, `bastille list`, `sockstat -4l` |
+| Jail doesn't come back after boot | `sysrc -n bastille_enable` should print `YES` |
+| An upgrade broke something | `atualizar --voltar` + `reboot` (ZFS), or option 8 in the boot menu |
+| I want my old configs back | `~/.config-backup-<date>` |
 
 ---
 
-## 🤝 Contribuindo
+## 🤝 Contributing
 
-Issues e PRs são bem-vindos. Antes de enviar:
+Issues and PRs are welcome, in English or Portuguese. Before sending one:
 
-1. Teste numa VM FreeBSD 14/15 limpa (QEMU basta).
-2. Mantenha o `install.sh` em POSIX `sh`, sem bashismos.
-3. **Não edite `dotfiles/` à mão.** Mude `tools/sincronizar-upstream.sh` e regenere.
-4. Não inclua segredos, senhas ou chaves.
-5. Diga no PR o que foi testado e o que o log mostrou.
+1. Test on a clean FreeBSD 14/15 VM (QEMU is enough).
+2. Keep `install.sh` in POSIX `sh`, no bashisms.
+3. **Don't edit `dotfiles/` by hand.** Change `tools/sincronizar-upstream.sh` and regenerate.
+4. Don't include secrets, passwords or keys.
+5. Say in the PR what you tested and what the log showed.
 
 ```sh
-tools/sincronizar-upstream.sh            # regenera dotfiles/ no commit do UPSTREAM
-tools/sincronizar-upstream.sh <commit>   # atualiza para outro commit do gh0stzk
-tools/gerar-wallpapers.py                # regenera os wallpapers
-tools/gerar-icone-aurtty.py              # regenera a fonte de ícones
+tools/sincronizar-upstream.sh            # regenerate dotfiles/ at the UPSTREAM commit
+tools/sincronizar-upstream.sh <commit>   # move to another gh0stzk commit
+tools/gerar-wallpapers.py                # regenerate the wallpapers
+tools/gerar-icone-aurtty.py              # regenerate the icon font
 ```
 
-O projeto não tem testes automatizados. A verificação usa o log do instalador, os checksums e um teste manual em VM.
+The project has no automated tests. Verification relies on the installer log, the checksums and a manual VM test.
 
 <details>
-<summary><b>Diferenças em relação ao original (Arch)</b></summary>
+<summary><b>Differences from the original (Arch)</b></summary>
 
-- Só o tema **Emilia** e a barra **bar07**.
-- Sem **eww** (não existe no FreeBSD): os widgets de perfil e de player não abrem.
-- Sem os módulos de bateria e bluetooth (leem `/sys`), de atualizações (pacman) e de música (sem mpd).
-- Logo do **FreeBSD** na área de trabalho ativa, no lugar do pacman. Buraco negro no ícone do launcher (`extras/fonts/AurTTYIcons.otf`).
-- Wallpapers próprios, paleta de fogo opcional e relógio em 24 h com calendário.
-- Shims em `freebsd-bin/` para as ferramentas GNU/Linux.
-- Bancos em jails (`devdb`) no lugar do Docker e rollback com boot environments (`atualizar`).
-- Sessão em inglês (`LANG=en_US.UTF-8`). Menu do rofi sem demos do GTK, xterm e utilitários.
+- Only the **Emilia** theme and the **bar07** bar.
+- No **eww** (not available on FreeBSD): the profile and player widgets don't open.
+- No battery or bluetooth modules (they read `/sys`), no updates module (pacman) and no music module (no mpd).
+- **FreeBSD** logo on the active workspace instead of pacman. Black hole on the launcher icon (`extras/fonts/AurTTYIcons.otf`).
+- Custom wallpapers, optional fire palette and a 24-hour clock with calendar.
+- Shims in `freebsd-bin/` for the GNU/Linux tools.
+- Databases in jails (`devdb`) instead of Docker, and rollback with boot environments (`atualizar`).
+- Session in English (`LANG=en_US.UTF-8`). rofi menu without GTK demos, xterm and utilities.
 
 </details>
 
 ---
 
-## 📜 Créditos e licença
+## 📜 Credits and license
 
-- Visual (bspwm, polybar, rofi, dunst, picom, scripts, temas GTK, ícones, cursor e wallpapers do Emilia): **[dotfiles do gh0stzk](https://github.com/gh0stzk/dotfiles)**, GPL-3.0. Os arquivos ficam em `dotfiles/` com os cabeçalhos originais.
-- Ícone do buraco negro: desenho próprio, GPL-3.0. A arte do avatar (`extras/arte/`) foi fornecida pelo mantenedor.
-- Glifo de homenagem ao ArchBSD/PacBSD: releitura do glifo `arch` do Material Design Icons (Apache-2.0).
-- Fontes: JetBrainsMono Nerd Font, FontAwesome e Material Design Icons.
-- oh-my-bash, ble.sh, fzf-tab-completion e AstroNvim pertencem aos seus autores.
+- Visuals (Emilia's bspwm, polybar, rofi, dunst, picom, scripts, GTK themes, icons, cursor and wallpapers): **[gh0stzk's dotfiles](https://github.com/gh0stzk/dotfiles)**, GPL-3.0. The files live in `dotfiles/` with their original headers.
+- Black hole icon: original artwork, GPL-3.0. The avatar art (`extras/arte/`) was provided by the maintainer.
+- ArchBSD/PacBSD tribute glyph: a reworking of the `arch` glyph from Material Design Icons (Apache-2.0).
+- Fonts: JetBrainsMono Nerd Font, FontAwesome and Material Design Icons.
+- oh-my-bash, ble.sh, fzf-tab-completion and AstroNvim belong to their respective authors.
 
-Projeto derivado, sob a mesma licença **GPL-3.0** (veja [`LICENSE`](LICENSE)), mantido pela AurTTY. Fornecido **sem garantia**.
+A derivative work under the same **GPL-3.0** license (see [`LICENSE`](LICENSE)), maintained by AurTTY. Provided **without warranty**.
