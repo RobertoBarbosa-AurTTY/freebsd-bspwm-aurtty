@@ -7,7 +7,7 @@
 **De um FreeBSD limpo a um desktop bspwm Tokyo Night pronto para desenvolvimento, redes e segurança, com um único script.**
 
 ![Licença: GPL-3.0](https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-blue.svg)
-![FreeBSD 14 | 15](https://img.shields.io/badge/FreeBSD-14%20%7C%2015-AB2B28?logo=freebsd&logoColor=white)
+![FreeBSD 15](https://img.shields.io/badge/FreeBSD-15-AB2B28?logo=freebsd&logoColor=white)
 ![Shell: POSIX sh](https://img.shields.io/badge/shell-POSIX%20sh-4EAA25.svg)
 ![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)
 
@@ -65,7 +65,7 @@
 
 ### Requisitos
 
-- **FreeBSD 14.x ou 15.x (amd64)** recém-instalado, com internet e acesso **root**.
+- **FreeBSD 14.x ou 15.x (amd64)** recém-instalado, com internet e acesso **root**. Testado no **15.1**. O 14.x ainda não foi testado: pode funcionar, e relatos são bem-vindos.
 - Alguns GB livres para Xorg, Firefox e o toolchain.
 - **ZFS recomendado**: só com ele dá para desfazer uma atualização. Em UFS tudo funciona, mas sem rollback.
 
@@ -238,7 +238,7 @@ O módulo de rede mostra a velocidade da interface padrão, atualizada a cada 3 
 <details>
 <summary><b>Notas sobre a barra</b></summary>
 
-- **Música:** coloque as músicas em `~/Music`. O MPD roda por usuário (`~/.config/mpd/mpd.conf`) e o `MusicSync` põe todas na fila, inclusive as novas (pede ao MPD para reler a pasta a cada minuto, já que o FreeBSD não tem inotify). O áudio sai pelo OSS (`/dev/dsp`): o pacote `musicpd` do FreeBSD vem sem PulseAudio.
+- **Música:** coloque as músicas em `~/Music`. O MPD roda por usuário (`~/.config/mpd/mpd.conf`) e o `MusicSync` põe todas na fila, inclusive as novas (pede ao MPD para reler a pasta a cada minuto: o MPD só liga o `auto_update` no Linux, embora o FreeBSD 15 tenha inotify). O áudio sai pelo OSS (`/dev/dsp`): o pacote `musicpd` do FreeBSD vem sem PulseAudio.
 - **Atualizações:** o root atualiza o catálogo do `pkg` no boot e a cada 6 horas (`/usr/local/etc/cron.d/freebsd-bspwm-aurtty`); a barra conta, a cada hora, o que o `pkg version -R` aponta como mais novo. Em instalações pkgbase isso inclui o sistema base.
 - **Timer:** agenda o desligamento com `shutdown -p +<minutos>` (15 min a 3 h, ou um tempo próprio como `45` ou `23:30`) e permite cancelar. O instalador põe o usuário no grupo `operator`, que pode rodar o `shutdown`.
 - O projeto usa `ncdu` e não `gdu`: o pacote `gdu` conflita com o `coreutils` (os dois instalam `/usr/local/bin/gdu`). O `pkg` remove o `coreutils` para instalá-lo, e isso quebra os shims.
@@ -260,7 +260,7 @@ Também: `TAB` abre o fzf com prévia (`eza` para pastas, `bat` para arquivos), 
 
 ### `devdb`: bancos em jails
 
-O FreeBSD não tem Docker. O `devdb` cria uma jail **thin** do Bastille para cada banco, acessível em `127.0.0.1`:
+O FreeBSD não tem Docker nativo. O `devdb` cria uma jail **thin** do Bastille para cada banco, acessível em `127.0.0.1`:
 
 ```sh
 devdb criar postgres     # ou mysql, valkey, mongo
@@ -363,7 +363,8 @@ Vários dependem do pacote **`coreutils`** (`gdate`, `gnustat`, `gshuf`). Se ele
 | Shim | Substitui | Como |
 |---|---|---|
 | `sed`, `date` | GNU sed/date | `gsed`, `gdate` |
-| `stat`, `shuf`, `tac` | coreutils | versões GNU (`stat` → `gnustat`) |
+| `stat`, `shuf` | coreutils | versões GNU (`stat` → `gnustat`) |
+| `tac` | coreutils | `tail -r` do sistema base |
 | `flock` | util-linux | aceita só `flock <fd>` e ignora a trava |
 | `systemctl` | systemd | `poweroff`, `reboot`, `suspend` via ConsoleKit2 |
 | `uptime -p` | procps | calcula a partir de `kern.boottime` |
@@ -477,7 +478,7 @@ Este projeto é desenvolvido com ajuda do **Claude** (Anthropic): partes dos scr
 <summary><b>Diferenças em relação ao original (Arch)</b></summary>
 
 - Só o tema **Emilia** e a barra **bar07**.
-- Sem os widgets do **eww** por enquanto (o eww existe nos ports como `eww-x11`, mas este setup ainda não usa): o widget de música abre o ncmpcpp e o relógio abre o gsimplecal.
+- Sem os widgets do **eww** por enquanto (o eww existe nos ports como `eww-x11`, mas este setup ainda não usa): o widget de música abre o ncmpcpp, e o card de usuário e a tela de boas-vindas ficaram de fora. O calendário do relógio (gsimplecal) é um acréscimo deste projeto.
 - Sem os módulos de bateria e bluetooth (leem `/sys`). O módulo de atualizações conta o `pkg` no lugar do pacman/AUR.
 - O Mission Center só existe no Linux: o clique na RAM abre o gnome-system-monitor.
 - Logo do **FreeBSD** na área de trabalho ativa, no lugar do pacman. Buraco negro no ícone do launcher (`extras/fonts/AurTTYIcons.otf`).

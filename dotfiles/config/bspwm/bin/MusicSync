@@ -21,7 +21,7 @@ sync_queue() {
         done
 }
 
-# FreeBSD: MPD has no inotify there, so auto_update is off. Ask for a rescan
+# FreeBSD: MPD only enables auto_update on Linux, so it is off here. Ask for a rescan
 # every minute instead (MPD only rereads folders whose mtime changed); the
 # database event below then queues the new songs.
 ( while :; do mpc -q update 2>/dev/null; sleep 60; done ) &

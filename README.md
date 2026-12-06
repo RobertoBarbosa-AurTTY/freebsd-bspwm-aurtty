@@ -7,7 +7,7 @@
 **From a fresh FreeBSD install to a Tokyo Night bspwm desktop ready for development, networking and security, with a single script.**
 
 ![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)
-![FreeBSD 14 | 15](https://img.shields.io/badge/FreeBSD-14%20%7C%2015-AB2B28?logo=freebsd&logoColor=white)
+![FreeBSD 15](https://img.shields.io/badge/FreeBSD-15-AB2B28?logo=freebsd&logoColor=white)
 ![Shell: POSIX sh](https://img.shields.io/badge/shell-POSIX%20sh-4EAA25.svg)
 ![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)
 
@@ -68,7 +68,7 @@
 
 ### Requirements
 
-- **FreeBSD 14.x or 15.x (amd64)**, freshly installed, with internet access and **root**.
+- **FreeBSD 14.x or 15.x (amd64)**, freshly installed, with internet access and **root**. Tested on **15.1**. 14.x is untested: it may work, but reports are welcome.
 - A few GB free for Xorg, Firefox and the toolchain.
 - **ZFS recommended**: rollback only works on ZFS. Everything else works on UFS, just without rollback.
 
@@ -241,7 +241,7 @@ The network module shows the speed of the default interface, refreshed every 3 s
 <details>
 <summary><b>Notes on the bar</b></summary>
 
-- **Music:** put songs in `~/Music`. MPD runs per user (`~/.config/mpd/mpd.conf`) and `MusicSync` queues every song, including new ones (it asks MPD to rescan every minute, since FreeBSD has no inotify). Audio goes to OSS (`/dev/dsp`): FreeBSD's `musicpd` package is built without PulseAudio.
+- **Music:** put songs in `~/Music`. MPD runs per user (`~/.config/mpd/mpd.conf`) and `MusicSync` queues every song, including new ones (it asks MPD to rescan every minute: MPD only enables `auto_update` on Linux, even though FreeBSD 15 has inotify). Audio goes to OSS (`/dev/dsp`): FreeBSD's `musicpd` package is built without PulseAudio.
 - **Updates:** root refreshes the `pkg` catalogue at boot and every 6 hours (`/usr/local/etc/cron.d/freebsd-bspwm-aurtty`); the bar counts what `pkg version -R` reports as newer, every hour. On pkgbase installs that includes the base system.
 - **Timer:** schedules the shutdown with `shutdown -p +<minutes>` (15 min to 3 h, or a custom time like `45` or `23:30`) and can cancel it. The installer adds the user to the `operator` group, which is allowed to run `shutdown`.
 - The project uses `ncdu` rather than `gdu`: the `gdu` package conflicts with `coreutils` (both install `/usr/local/bin/gdu`). `pkg` removes `coreutils` to install it, which breaks the shims.
@@ -263,7 +263,7 @@ Also: `TAB` opens fzf with a preview (`eza` for folders, `bat` for files), `Ctrl
 
 ### `devdb`: databases in jails
 
-FreeBSD has no Docker. `devdb` creates a **thin** Bastille jail for each database, reachable at `127.0.0.1`:
+FreeBSD has no native Docker. `devdb` creates a **thin** Bastille jail for each database, reachable at `127.0.0.1`:
 
 ```sh
 devdb create postgres    # also mysql, valkey, mongo
@@ -368,7 +368,8 @@ Several of them depend on the **`coreutils`** package (`gdate`, `gnustat`, `gshu
 | Shim | Replaces | How |
 |---|---|---|
 | `sed`, `date` | GNU sed/date | `gsed`, `gdate` |
-| `stat`, `shuf`, `tac` | coreutils | GNU versions (`stat` → `gnustat`) |
+| `stat`, `shuf` | coreutils | GNU versions (`stat` → `gnustat`) |
+| `tac` | coreutils | `tail -r` from the base system |
 | `flock` | util-linux | accepts only `flock <fd>` and ignores the lock |
 | `systemctl` | systemd | `poweroff`, `reboot`, `suspend` via ConsoleKit2 |
 | `uptime -p` | procps | computed from `kern.boottime` |
@@ -482,7 +483,7 @@ This project is developed with help from **Claude** (Anthropic): parts of the sc
 <summary><b>Differences from the original (Arch)</b></summary>
 
 - Only the **Emilia** theme and the **bar07** bar.
-- No **eww** widgets yet (eww is in ports as `eww-x11`, but this setup doesn't use it): the music widget opens ncmpcpp and the clock opens gsimplecal.
+- No **eww** widgets yet (eww is in ports as `eww-x11`, but this setup doesn't use it): the music widget opens ncmpcpp instead, and the user card and welcome screen are left out. The clock calendar (gsimplecal) is an addition of this project.
 - No battery or bluetooth modules (they read `/sys`). The updates module counts `pkg` upgrades instead of pacman/AUR.
 - Mission Center is Linux-only: the RAM click opens gnome-system-monitor.
 - **FreeBSD** logo on the active workspace instead of pacman. Black hole on the launcher icon (`extras/fonts/AurTTYIcons.otf`).

@@ -180,6 +180,16 @@ for d in alacritty dunst jgmenu clipcat gtk-3.0; do
   cp -a "$U/config/$d" "$DEST/config/$d"
 done
 sed -i 's/^opacity = .*/opacity = 0.8/' "$DEST/config/alacritty/alacritty.toml"
+# jgmenu: só o tema Emilia existe aqui, e o "User Card" é um widget do eww
+# (ainda não usado): sem essas entradas o menu não oferece opções quebradas
+awk -F, '
+  /^\^tag\(rices\)/ { r = 1; print; next }
+  r && /^\^/ { r = 0 }
+  r && NF > 1 && $2 !~ /echo emilia / { next }
+  $2 == "OpenApps --usercard" { next }
+  { print }
+' "$DEST/config/jgmenu/prepend.csv" > "$DEST/config/jgmenu/prepend.csv.new" &&
+  mv "$DEST/config/jgmenu/prepend.csv.new" "$DEST/config/jgmenu/prepend.csv"
 cp -a "$U/home/.gtkrc-2.0" "$U/home/.icons" "$DEST/home/"
 
 # --- fontes usadas pela barra ---
