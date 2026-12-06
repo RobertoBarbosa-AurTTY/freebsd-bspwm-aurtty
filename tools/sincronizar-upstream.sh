@@ -180,12 +180,15 @@ for d in alacritty dunst jgmenu clipcat gtk-3.0; do
   cp -a "$U/config/$d" "$DEST/config/$d"
 done
 sed -i 's/^opacity = .*/opacity = 0.8/' "$DEST/config/alacritty/alacritty.toml"
-# jgmenu: só o tema Emilia existe aqui, e o "User Card" é um widget do eww
-# (ainda não usado): sem essas entradas o menu não oferece opções quebradas
+# jgmenu: só existe o tema Emilia, então sai o submenu "Themes" (a entrada e a
+# lista de temas); o "User Card" é um widget do eww (ainda não usado)
 awk -F, '
-  /^\^tag\(rices\)/ { r = 1; print; next }
-  r && /^\^/ { r = 0 }
-  r && NF > 1 && $2 !~ /echo emilia / { next }
+  $2 == "^checkout(rices)" { pula_sep = 1; next }
+  pula_sep && /^\^sep\(\)/ { pula_sep = 0; next }
+  { pula_sep = 0 }
+  /^\^tag\(rices\)/ { r = 1; next }
+  r && /^\^sep\(\)/ { r = 0; next }
+  r { next }
   $2 == "OpenApps --usercard" { next }
   { print }
 ' "$DEST/config/jgmenu/prepend.csv" > "$DEST/config/jgmenu/prepend.csv.new" &&

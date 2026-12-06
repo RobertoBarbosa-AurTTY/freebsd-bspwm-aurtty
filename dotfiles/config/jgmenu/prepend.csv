@@ -12,15 +12,10 @@ Keybinds,OpenApps --KeyHelp,preferences-desktop-keyboard-shortcuts
 Applications,^checkout(lx-apps),start-here
 ^sep()
 
-Themes,^checkout(rices),colors
-^sep()
 Widgets,^checkout(wg),kmenuedit
 BSPWM,^checkout(wm),gnome-windows
 Exit,^checkout(exit),system-shutdown
 
-^tag(rices)
-Emilia,echo emilia > ~/.config/bspwm/.rice ; ~/.config/bspwm/bin/Theme.sh,colors
-^sep()
 
 ^tag(wg)
 Music Player,OpenApps --player,musique
