@@ -98,6 +98,7 @@ Answer the questions, wait for it to finish and run `reboot`. With LightDM, the 
 | How to log in | LightDM | Graphical login, autostart on `ttyv0`, or manual (`startx`) |
 | AurTTY-style terminal | yes | bash + oh-my-bash (powerline) + ble.sh + fzf-tab |
 | Backend dev tools | yes | Dev and networking packages + `devdb` |
+| Boot environments | pause | Only asked on a ZFS root with `pkg-be-plugin` installed. Pauses the plugin while the installer runs. Not saved: it applies to this run only. See [Boot environments during the install](#boot-environments-during-the-install-zfs) |
 
 Without an interactive terminal, or with `AURTTY_TEXTO=1 sh install.sh`, the same questions are asked in plain text.
 
@@ -112,6 +113,37 @@ Without an interactive terminal, or with `AURTTY_TEXTO=1 sh install.sh`, the sam
 - On Intel/AMD and NVIDIA, the driver only loads after the next boot.
 
 </details>
+
+#### Boot environments during the install (ZFS)
+
+The installer runs `pkg install` **once per package**: roughly 60 to 80 times, depending on your answers. Every run that actually changes packages is a separate pkg transaction. Anything that takes a ZFS boot environment (BE) or snapshot on each package transaction will therefore do it **dozens of times in a few minutes**. The best-known example is [`ports-mgmt/pkg-be-plugin`](https://www.freshports.org/ports-mgmt/pkg-be-plugin/), but the same applies to any hook, wrapper or script that does the same job.
+
+What you can expect when that happens:
+
+- **A long list of boot environments.** `bectl list` and the boot menu fill up with one entry per transaction. Runs that find the package already installed (pulled in earlier as a dependency) don't create one, so you get fewer than 60 to 80, but still dozens.
+- **Pruning can delete the one you wanted.** A BE is taken *before* each transaction, so the oldest one is your system as it was before the installer touched it, which is the one you'd roll back to. If the tool keeps only the newest N environments and doesn't hold back young ones, that BE is the **first to be destroyed**, and what's left are mid-install states. With `pkg-be-plugin` this depends on `BE_PLUGIN_KEEP` and `BE_PLUGIN_MIN_AGE` in `/usr/local/etc/pkg/be.conf`. If the minimum age is long, nothing is pruned and the list just keeps growing until the BEs get old enough.
+- **A slower install.** Creating an environment takes time, and it's repeated for every transaction.
+- **More disk used.** Each BE keeps the blocks that later change, such as the `pkg` database, until it is destroyed.
+- **Rollback is less clear-cut.** After the install, pick the BE by its timestamp; don't assume the newest or oldest one is the right one.
+
+**What the installer does about it.** On a ZFS root with `pkg-be-plugin` installed, the installer asks whether to pause the plugin (the default). Pausing writes `BE_PLUGIN_ENABLED = false;` to `/usr/local/etc/pkg/be.conf`, after saving the original as `be.conf.aurtty-orig` (or leaving a `be.conf.aurtty-absent` marker if there was no file). It is switched back on when the installer finishes, fails, or is interrupted with Ctrl+C. `--update` doesn't ask and doesn't touch the plugin.
+
+**Recommended on a machine you care about.** Take **one** BE yourself before you start. It has a name your tools won't prune:
+
+```sh
+bectl create before-aurtty
+```
+
+Afterwards, `bectl activate before-aurtty` and `reboot` take you back to the pre-install system. (Anything written after that BE was taken, in your home directory for example, is not in it.)
+
+**If the machine resets or loses power during the install** (so nothing could restore the file), `pkg-be-plugin` stays paused. Running `sh install.sh` again puts the original back first and tells you. To do it by hand:
+
+```sh
+mv /usr/local/etc/pkg/be.conf.aurtty-orig /usr/local/etc/pkg/be.conf
+# if there was no be.conf before:  rm /usr/local/etc/pkg/be.conf /usr/local/etc/pkg/be.conf.aurtty-absent
+```
+
+**If you keep the plugin on, or use some other tool,** check `bectl list` afterwards. Remove the ones you don't need with `bectl destroy -o <name>` (never the active one, marked `N` or `R`). For `pkg-be-plugin`, you can also set `BE_PLUGIN_SKIP_TRANSACTIONS`, `BE_PLUGIN_REPOSITORIES` or `BE_PLUGIN_KEEP` yourself; see `pkg-be-plugin(8)`. For another tool, pause it the way it documents before running the installer.
 
 ### Updating an existing install
 
@@ -415,6 +447,8 @@ First step: `grep -iE 'error|erro' /var/log/freebsd-bspwm-aurtty.log`.
 | `devdb` fails | `/var/log/devdb.log`, `bastille list`, `sockstat -4l` |
 | Jail doesn't come back after boot | `sysrc -n bastille_enable` should print `YES` |
 | An upgrade broke something | `atualizar --rollback` + `reboot` (ZFS), or option 8 in the boot menu |
+| Dozens of boot environments after installing, or the one from before the install is gone | A tool takes a BE per package transaction, and the installer runs one per package. See [Boot environments during the install](#boot-environments-during-the-install-zfs) |
+| `pkg-be-plugin` stopped making boot environments after an interrupted install | The install ended before the plugin was switched back on. Run `sh install.sh` again, or restore `/usr/local/etc/pkg/be.conf` as described in the same section |
 | I want my old configs back | `~/.config-backup-<date>` |
 
 ---

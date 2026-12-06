@@ -20,6 +20,16 @@ DOT="$RAIZ/dotfiles"
 LOG=/var/log/freebsd-bspwm-aurtty.log
 CONF_SALVO=/usr/local/etc/freebsd-bspwm-aurtty.conf   # respostas da última instalação
 
+# pkg-be-plugin (ports-mgmt/pkg-be-plugin) cria um boot environment antes de
+# cada transação do pkg; este script faz dezenas delas. Pausar = gravar
+# BE_PLUGIN_ENABLED = false no be.conf só enquanto o instalador roda.
+BE_CONF=/usr/local/etc/pkg/be.conf
+BE_SALVO=$BE_CONF.aurtty-orig        # be.conf original, enquanto o plugin está pausado
+BE_AUSENTE=$BE_CONF.aurtty-absent    # marca: não existia be.conf
+BE_PLUGIN=0                          # 1: raiz em ZFS e pkg-be-plugin instalado
+PAUSAR_BE=0                          # 1: pausar o plugin durante a instalação
+BE_ESCOLHA=pause                     # padrão da pergunta (pause|keep)
+
 # ---------- idioma (en|pt) ----------
 # AURTTY_LANG manda; senão o idioma salvo na última instalação (instalações
 # anteriores a esta opção eram em português); senão o do ambiente ($LANG).
@@ -287,8 +297,44 @@ progresso() { # progresso pct_da_etapa "detalhe"
   dlg "$(L Installing Instalando)" --mixedgauge "\n${_pdet:- }\n\nLog: $LOG" 0 "$LARG" "$((_pfeito / _ptot))" "$@" || true
 }
 
+# ---------- pkg-be-plugin: pausar e restaurar ----------
+detectar_be() { # BE_PLUGIN=1 se a raiz é ZFS e o pkg-be-plugin está instalado
+  BE_PLUGIN=0
+  [ "$(mount -p | awk '$2 == "/" {print $3}')" = zfs ] || return 0
+  [ -x /usr/local/sbin/pkg ] || return 0   # pkg ainda não instalado: nada a pausar (e não pergunta do bootstrap)
+  pkg info -e pkg-be-plugin </dev/null >/dev/null 2>&1 || return 0
+  BE_PLUGIN=1
+}
+
+pausar_be() { # guarda o be.conf e põe um que desliga os hooks do plugin
+  mkdir -p "$(dirname "$BE_CONF")"
+  if [ -e "$BE_CONF" ]; then
+    # copia para um nome provisório: uma cópia incompleta nunca vira o "original"
+    cp -p "$BE_CONF" "$BE_SALVO.novo" || { rm -f "$BE_SALVO.novo"; return 1; }
+    mv -f "$BE_SALVO.novo" "$BE_SALVO"
+  else
+    : > "$BE_AUSENTE"
+  fi
+  {
+    echo "# freebsd-bspwm-aurtty: temporary, restored when the installer ends."
+    echo "# If it was interrupted: mv $BE_SALVO $BE_CONF (or rm $BE_CONF $BE_AUSENTE)."
+    echo "BE_PLUGIN_ENABLED = false;"
+  } > "$BE_CONF.novo"
+  chmod 644 "$BE_CONF.novo"
+  mv -f "$BE_CONF.novo" "$BE_CONF"
+}
+
+restaurar_be() { # devolve o be.conf de antes; não faz nada se o plugin não foi pausado
+  if [ -e "$BE_SALVO" ]; then
+    mv -f "$BE_SALVO" "$BE_CONF"
+  elif [ -e "$BE_AUSENTE" ]; then
+    rm -f "$BE_CONF" "$BE_AUSENTE"
+  fi
+}
+
 ao_sair() {
   _rc=$?
+  restaurar_be || true   # erro, Ctrl+C ou kill: o plugin volta como estava
   [ -n "$TMP" ] && rm -rf "$TMP"
   if [ "$_rc" -ne 0 ] && [ "$INSTALANDO" -eq 1 ] && [ "$UI" = dialog ] && [ "$ERRO_MOSTRADO" -eq 0 ]; then
     tail -n 40 "$LOG" > "$LOG.fim" 2>/dev/null || true
@@ -311,6 +357,14 @@ baixar_verificado() { # url sha256 destino [nome na tela]
 [ "$(uname -s)" = FreeBSD ] || erro "$(L "this script is for FreeBSD" "este script é para FreeBSD")"
 [ "$(id -u)" -eq 0 ] || erro "$(L "run it as root (su -)" "rode como root (su -)")"
 [ -d "$DOT/config/bspwm" ] || erro "$(L "dotfiles/ folder not found next to the script" "pasta dotfiles/ não encontrada ao lado do script")"
+
+# uma execução anterior interrompida (queda de energia, reset) pode ter deixado o pkg-be-plugin pausado
+if [ -e "$BE_SALVO" ] || [ -e "$BE_AUSENTE" ]; then
+  restaurar_be
+  ui_aviso "$(L "An earlier run was interrupted while pkg-be-plugin was paused.\nThe original $BE_CONF was put back." \
+               "Uma execução anterior foi interrompida com o pkg-be-plugin pausado.\nO $BE_CONF original foi devolvido.")"
+fi
+detectar_be
 
 # ---------- respostas salvas (modo --atualizar) ----------
 carregar_respostas() { # lê o arquivo linha a linha (sem executar nada dele)
@@ -372,6 +426,10 @@ montar_resumo() {
     RESUMO="Idioma:    português\nUsuário:   $USUARIO$_novo\nTeclado:   $TECLADO\nVídeo:     $VIDEO_DESC\nEntrada:   $LOGIN_DESC\nTerminal:  $(_sn "$TERMINAL")\nBackend:   $(_sn "$DEV")"
   else
     RESUMO="Language:  English\nUser:      $USUARIO$_novo\nKeyboard:  $TECLADO\nVideo:     $VIDEO_DESC\nLogin:     $LOGIN_DESC\nTerminal:  $(_sn "$TERMINAL")\nBackend:   $(_sn "$DEV")"
+  fi
+  if [ "$BE_PLUGIN" -eq 1 ] && [ "$PERGUNTAR" -eq 1 ]; then
+    _be=$(L "left on" "mantidos"); [ "$PAUSAR_BE" -eq 1 ] && _be=$(L "paused during the install" "pausados na instalação")
+    RESUMO="$RESUMO\nBoot envs: $_be"
   fi
 }
 
@@ -525,6 +583,17 @@ while [ "$PERGUNTAR" -eq 1 ]; do
   TERMINAL=0; marcado terminal "$OPCIONAIS" && TERMINAL=1
   DEV=0; marcado dev "$OPCIONAIS" && DEV=1
 
+  # só aparece com raiz em ZFS e pkg-be-plugin instalado; vale só para esta execução (não é salvo)
+  PAUSAR_BE=0
+  if [ "$BE_PLUGIN" -eq 1 ]; then
+    ui_menu "Boot environments" "$(L "pkg-be-plugin is installed: it creates a ZFS boot environment before every package transaction. This installer runs dozens of them, so the list can fill up and the oldest boot environments, including your system from before the install, may be pruned.\n\nPause it while the installer runs? It is switched back on when the installer ends." \
+                                    "O pkg-be-plugin está instalado: ele cria um boot environment do ZFS antes de cada transação de pacotes. Este instalador faz dezenas delas, então a lista pode encher e os boot environments mais antigos, inclusive o seu sistema de antes da instalação, podem ser apagados.\n\nPausar enquanto o instalador roda? Ele é religado quando o instalador termina.")" "$BE_ESCOLHA" \
+      pause "$(L "Pause during the install (recommended)" "Pausar durante a instalação (recomendado)")" \
+      keep "$(L "Keep it on (many boot environments)" "Manter ligado (muitos boot environments)")"
+    BE_ESCOLHA=$RESPOSTA
+    [ "$BE_ESCOLHA" = pause ] && PAUSAR_BE=1
+  fi
+
   montar_resumo
 
   if [ "$UI" = dialog ]; then
@@ -581,6 +650,11 @@ progresso 0 "$(L "Updating the package catalogue (pkg update)..." "Atualizando o
 export ASSUME_ALWAYS_YES=yes
 pkg bootstrap -q </dev/null >>"$LOG" 2>&1 || true
 pkg update -q </dev/null >>"$LOG" 2>&1
+
+if [ "$PAUSAR_BE" -eq 1 ]; then
+  pausar_be || erro "$(L "could not pause pkg-be-plugin ($BE_CONF)" "não consegui pausar o pkg-be-plugin ($BE_CONF)")"
+  info "$(L "pkg-be-plugin paused while the installer runs (it is restored at the end)" "pkg-be-plugin pausado enquanto o instalador roda (volta no final)")"
+fi
 
 VIDEO_PKGS=""
 case $VIDEO in
@@ -1011,10 +1085,12 @@ chown -R "$USUARIO:$GRUPO" "$CASA/.config" "$CASA/.xinitrc" "$CASA/.gtkrc-2.0" "
 [ -d "$BACKUP" ] && chown -R "$USUARIO:$GRUPO" "$BACKUP"
 
 # ---------- fim ----------
+restaurar_be || erro "$(L "could not restore $BE_CONF (the original is $BE_SALVO)" "não consegui restaurar o $BE_CONF (o original está em $BE_SALVO)")"
 progresso 100 "$(L Done Concluído)"
 REINICIAR=0
 FIM=$(L "The installation finished." "A instalação terminou.")
 [ "$MODO" = atualizar ] && FIM=$(L "The update finished." "A atualização terminou.")
+[ "$PAUSAR_BE" -eq 1 ] && FIM="$FIM\n$(L "pkg-be-plugin was paused during the install and is on again." "O pkg-be-plugin ficou pausado na instalação e já voltou a funcionar.")"
 [ -n "$FALHARAM" ] && FIM="$FIM $(L "Some packages failed (see the log):" "Alguns pacotes falharam (veja o log):")\n$FALHARAM"
 if [ "$MODO" = atualizar ]; then
   # na atualização basta entrar de novo na sessão (o LightDM e o driver já estavam configurados)

@@ -95,6 +95,7 @@ Responda às perguntas, espere terminar e rode `reboot`. Com o LightDM, a tela d
 | Como entrar | LightDM | Tela gráfica, login no `ttyv0` com autostart ou manual (`startx`) |
 | Terminal estilo AurTTY | sim | bash + oh-my-bash (powerline) + ble.sh + fzf-tab |
 | Ferramentas de dev backend | sim | Pacotes de dev e redes + `devdb` |
+| Boot environments | pausar | Só aparece com raiz em ZFS e `pkg-be-plugin` instalado. Pausa o plugin enquanto o instalador roda. Não fica salvo: vale só para esta execução. Veja [Boot environments durante a instalação](#boot-environments-durante-a-instalação-zfs) |
 
 Sem terminal interativo, ou com `AURTTY_TEXTO=1 sh install.sh`, as mesmas perguntas aparecem em texto simples.
 
@@ -109,6 +110,37 @@ Sem terminal interativo, ou com `AURTTY_TEXTO=1 sh install.sh`, as mesmas pergun
 - Em Intel/AMD e NVIDIA, o driver só carrega no próximo boot.
 
 </details>
+
+#### Boot environments durante a instalação (ZFS)
+
+O instalador roda `pkg install` **uma vez por pacote**: de 60 a 80 vezes, conforme as suas respostas. Cada execução que realmente muda pacotes é uma transação do pkg. Qualquer coisa que crie um boot environment (BE) ou snapshot do ZFS a cada transação vai fazer isso **dezenas de vezes em poucos minutos**. O exemplo mais conhecido é o [`ports-mgmt/pkg-be-plugin`](https://www.freshports.org/ports-mgmt/pkg-be-plugin/), mas vale para qualquer hook, wrapper ou script que faça o mesmo.
+
+O que esperar quando isso acontece:
+
+- **Uma lista longa de boot environments.** O `bectl list` e o menu de boot enchem, com uma entrada por transação. Se o pacote já estava instalado (entrou antes como dependência), nenhum BE é criado, então são menos que 60 a 80, mas ainda dezenas.
+- **A limpeza automática pode apagar justamente o que você queria.** O BE é criado *antes* de cada transação, então o mais antigo é o seu sistema como estava antes de o instalador mexer, aquele para o qual você voltaria. Se a ferramenta guarda só os N mais novos e não poupa os recentes, esse BE é o **primeiro a ser destruído**, e sobram estados do meio da instalação. No `pkg-be-plugin` isso depende de `BE_PLUGIN_KEEP` e `BE_PLUGIN_MIN_AGE` em `/usr/local/etc/pkg/be.conf`. Com idade mínima longa, nada é apagado e a lista só cresce até os BEs ficarem velhos o bastante.
+- **Instalação mais lenta.** Criar um ambiente leva tempo, e isso se repete a cada transação.
+- **Mais disco usado.** Cada BE guarda os blocos que mudam depois, como o banco do `pkg`, até ser destruído.
+- **Voltar fica menos óbvio.** Depois da instalação, escolha o BE pela data e hora; não presuma que o mais novo ou o mais antigo é o certo.
+
+**O que o instalador faz.** Com raiz em ZFS e `pkg-be-plugin` instalado, o instalador pergunta se deve pausar o plugin (o padrão). Pausar grava `BE_PLUGIN_ENABLED = false;` em `/usr/local/etc/pkg/be.conf`, depois de guardar o original como `be.conf.aurtty-orig` (ou deixar a marca `be.conf.aurtty-absent` se não havia arquivo). O plugin volta ao normal quando o instalador termina, falha ou é interrompido com Ctrl+C. O `--atualizar` não pergunta e não mexe no plugin.
+
+**Recomendado numa máquina que você valoriza.** Crie **um** BE você mesmo antes de começar, com um nome que as suas ferramentas não vão apagar:
+
+```sh
+bectl create before-aurtty
+```
+
+Depois, `bectl activate before-aurtty` e `reboot` levam de volta ao sistema de antes da instalação. (O que foi gravado depois desse BE, na sua home por exemplo, não está nele.)
+
+**Se a máquina reiniciar ou perder energia durante a instalação** (e nada pôde restaurar o arquivo), o `pkg-be-plugin` fica pausado. Rodar `sh install.sh` de novo devolve o original primeiro e avisa. Para fazer à mão:
+
+```sh
+mv /usr/local/etc/pkg/be.conf.aurtty-orig /usr/local/etc/pkg/be.conf
+# se antes não havia be.conf:  rm /usr/local/etc/pkg/be.conf /usr/local/etc/pkg/be.conf.aurtty-absent
+```
+
+**Se você mantiver o plugin ligado, ou usar outra ferramenta,** confira o `bectl list` depois. Apague os que não precisa com `bectl destroy -o <nome>` (nunca o ativo, marcado com `N` ou `R`). No `pkg-be-plugin`, dá também para ajustar `BE_PLUGIN_SKIP_TRANSACTIONS`, `BE_PLUGIN_REPOSITORIES` ou `BE_PLUGIN_KEEP`; veja `pkg-be-plugin(8)`. Para outra ferramenta, pause-a como a documentação dela indica antes de rodar o instalador.
 
 ### Atualizar uma máquina já instalada
 
@@ -410,6 +442,8 @@ Primeiro passo: `grep -iE 'erro|error' /var/log/freebsd-bspwm-aurtty.log`.
 | `devdb` falha | `/var/log/devdb.log`, `bastille list`, `sockstat -4l` |
 | Jail não volta no boot | `sysrc -n bastille_enable` deve dar `YES` |
 | Atualização quebrou algo | `atualizar --voltar` + `reboot` (ZFS), ou opção 8 no boot |
+| Dezenas de boot environments depois de instalar, ou o de antes da instalação sumiu | Uma ferramenta cria um BE por transação do pkg, e o instalador faz uma por pacote. Veja [Boot environments durante a instalação](#boot-environments-durante-a-instalação-zfs) |
+| O `pkg-be-plugin` parou de criar boot environments depois de uma instalação interrompida | A instalação terminou antes de o plugin ser religado. Rode `sh install.sh` de novo, ou restaure o `/usr/local/etc/pkg/be.conf` como descrito na mesma seção |
 | Quero minhas configs antigas | `~/.config-backup-<data>` |
 
 ---
