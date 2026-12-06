@@ -779,6 +779,9 @@ for d in bspwm alacritty dunst jgmenu clipcat gtk-3.0; do
   fi
   cp -R "$DOT/config/$d" "$CASA/.config/$d"
 done
+# clipcat: upstream uses /run/user/1000 (Linux, UID 1000). On FreeBSD the session
+# directory is /var/run/xdg/<user> (pam_xdg); without this clipcatd does not start.
+sed -i '' "s|/run/user/1000|/var/run/xdg/$USUARIO|g" "$CASA"/.config/clipcat/*.toml
 for f in .gtkrc-2.0 .icons; do
   if [ -e "$CASA/$f" ]; then mkdir -p "$BACKUP"; mv "$CASA/$f" "$BACKUP/"; fi
   cp -R "$DOT/home/$f" "$CASA/$f"
