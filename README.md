@@ -11,7 +11,7 @@
 ![Shell: POSIX sh](https://img.shields.io/badge/shell-POSIX%20sh-4EAA25.svg)
 ![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)
 
-![Desktop](docs/screenshots/desktop-v4.png)
+![Desktop](docs/screenshots/desktop-v5.png)
 
 [Install](#-installation) ·
 [What you get](#-whats-included) ·
@@ -56,7 +56,9 @@
 |---|---|
 | ![Installer](docs/screenshots/installer-v4.png) | ![Login screen](docs/screenshots/login-v2.png) |
 | **App launcher** (`super + space`) | **Terminal** (cosmic greeting + fastfetch) |
-| ![rofi menu](docs/screenshots/menu-v4.png) | ![Terminal](docs/screenshots/terminal-v4.png) |
+| ![rofi menu](docs/screenshots/menu-v5.png) | ![Terminal](docs/screenshots/terminal-v5.png) |
+| **Power menu** (with shutdown timer) | **RAM click** (gnome-system-monitor) |
+| ![Power menu](docs/screenshots/powermenu-v1.png) | ![System monitor](docs/screenshots/monitor-v1.png) |
 
 <sub>Screenshots taken in a QEMU VM, 1920x1080, without video acceleration.</sub>
 

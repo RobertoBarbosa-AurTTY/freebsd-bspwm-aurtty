@@ -123,7 +123,7 @@ awk '
 # os coloca lado a lado com as janelas
 awk '
   /^    pavucontrol\)/ { print "    Gsimplecal)"; print "        result \"state=floating sticky=on\""; print "        ;;" }
-  /^    pavucontrol\)/ { print "    AurTTY-Panel)"; print "        result \"state=floating center=on rectangle=1280x760+0+0\""; print "        ;;" }
+  /^    pavucontrol\)/ { print "    AurTTY-Panel)"; print "        result \"state=floating $(centered 1280 760)\""; print "        ;;" }
   { print }
 ' "$B/bin/ExternalRules" > "$B/bin/ExternalRules.new" && mv "$B/bin/ExternalRules.new" "$B/bin/ExternalRules"
 chmod +x "$B/bin/ExternalRules"

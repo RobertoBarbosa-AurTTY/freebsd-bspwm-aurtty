@@ -20,6 +20,14 @@ title=$(
     sed 's/.*= "\(.*\)"/\1/'
 )
 
+# "rectangle=WxH+X+Y" centered on the focused monitor. bspwm ignores center=on
+# when a rectangle is given and other windows are open, so compute it here.
+centered() {
+    geo=$(bspc query -T -m | jq -r '.rectangle | "\(.x) \(.y) \(.width) \(.height)"' 2>/dev/null)
+    set -- "$1" "$2" ${geo:-0 0 1920 1080}
+    echo "rectangle=$1x$2+$(( $3 + ($5 - $1) / 2 ))+$(( $4 + ($6 - $2) / 2 ))"
+}
+
 result() {
     eval "$consequences"
     [ "$state" ] || echo "$1"
@@ -40,7 +48,7 @@ esac
 case "$class" in
     # bar panels (aurtty-painel): system monitor and disk usage float centered
     Gnome-system-monitor|gnome-system-monitor|org.gnome.SystemMonitor|Baobab|baobab|org.gnome.baobab)
-        result "state=floating center=on rectangle=1280x760+0+0"
+        result "state=floating $(centered 1280 760)"
         ;;
     FloaTerm)
 	result "state=floating center=on rectangle=696x399+0+0"
@@ -64,7 +72,7 @@ case "$class" in
         result "state=floating sticky=on"
         ;;
     AurTTY-Panel)
-        result "state=floating center=on rectangle=1280x760+0+0"
+        result "state=floating $(centered 1280 760)"
         ;;
     pavucontrol)
         result "state=floating center=on"

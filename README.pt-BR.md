@@ -11,7 +11,7 @@
 ![Shell: POSIX sh](https://img.shields.io/badge/shell-POSIX%20sh-4EAA25.svg)
 ![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)
 
-![Área de trabalho](docs/screenshots/desktop-v4.png)
+![Área de trabalho](docs/screenshots/desktop-v5.png)
 
 [Instalação](#-instalação) ·
 [O que vem](#-o-que-vem-instalado) ·
@@ -53,7 +53,9 @@
 |---|---|
 | ![Instalador](docs/screenshots/installer-v4.png) | ![Tela de login](docs/screenshots/login-v2.png) |
 | **Menu de aplicativos** (`super + espaço`) | **Terminal** (saudação do universo + fastfetch) |
-| ![Menu do rofi](docs/screenshots/menu-v4.png) | ![Terminal](docs/screenshots/terminal-v4.png) |
+| ![Menu do rofi](docs/screenshots/menu-v5.png) | ![Terminal](docs/screenshots/terminal-v5.png) |
+| **Menu de energia** (com timer de desligamento) | **Clique na RAM** (gnome-system-monitor) |
+| ![Menu de energia](docs/screenshots/powermenu-v1.png) | ![Monitor do sistema](docs/screenshots/monitor-v1.png) |
 
 <sub>Capturas em VM QEMU, 1920x1080, sem aceleração de vídeo.</sub>
 
