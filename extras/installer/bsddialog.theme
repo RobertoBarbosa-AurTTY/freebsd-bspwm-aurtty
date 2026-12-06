@@ -1,19 +1,19 @@
-### freebsd-bspwm-aurtty: tema do instalador (bsddialog --load-theme)
-# Fundo escuro com azul e magenta, no espírito do Tokyo Night do tema Emilia.
-# Cores: black red green yellow blue magenta cyan white (só as 8 do console).
-# Atributos: bold reverse underline blink halfbright highlight.
+### freebsd-bspwm-aurtty: installer theme (bsddialog --load-theme)
+# Dark background with blue and magenta, in the spirit of the Emilia theme's Tokyo Night.
+# Colors: black red green yellow blue magenta cyan white (only the 8 console colors).
+# Attributes: bold reverse underline blink halfbright highlight.
 
 version 1.0.5
 
-# Tela de fundo (backtitle)
+# Background screen (backtitle)
 theme.screen.color blue black bold
 
-# Sombra
+# Shadow
 theme.shadow.color black black
 theme.shadow.y 1
 theme.shadow.x 2
 
-# Janela
+# Window
 theme.dialog.color white black
 theme.dialog.delimtitle true
 theme.dialog.titlecolor magenta black bold
@@ -37,17 +37,17 @@ theme.menu.bottomdesccolor cyan black
 theme.menu.sepnamecolor magenta black bold
 theme.menu.sepdesccolor magenta black
 
-# Campos de texto e senha
+# Text and password fields
 theme.form.f_fieldcolor white cyan bold
 theme.form.fieldcolor white blue bold
 theme.form.readonlycolor cyan black bold
 theme.form.bottomdesccolor cyan black
 
-# Barra de progresso (--gauge)
+# Progress bar (--gauge)
 theme.bar.f_color white magenta bold
 theme.bar.color magenta black bold
 
-# Botões
+# Buttons
 theme.button.minmargin 1
 theme.button.maxmargin 5
 theme.button.leftdelim <

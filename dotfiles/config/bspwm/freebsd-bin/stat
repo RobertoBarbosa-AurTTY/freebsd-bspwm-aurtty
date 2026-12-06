@@ -1,4 +1,4 @@
 #!/bin/sh
-# GNU stat (pacote coreutils): os scripts do tema usam a sintaxe GNU (stat -c).
-# No FreeBSD ele se chama gnustat (gstat é o monitor de disco do sistema base).
+# GNU stat (coreutils package): the theme scripts use GNU syntax (stat -c).
+# On FreeBSD it is called gnustat (gstat is the base system's disk monitor).
 exec /usr/local/bin/gnustat "$@"

@@ -1,5 +1,5 @@
 #!/bin/sh
-# pidof do Linux sobre pgrep (aceita -q, -s, -x)
+# Linux pidof on top of pgrep (accepts -q, -s, -x)
 quiet=0 single=0
 while [ $# -gt 0 ]; do
   case $1 in

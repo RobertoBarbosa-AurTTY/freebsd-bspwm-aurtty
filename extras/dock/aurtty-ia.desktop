@@ -1,6 +1,8 @@
 [Desktop Entry]
-Name=IA local
-Comment=Conversar com a IA local (llama.cpp) no terminal
+Name=Local AI
+Name[pt]=IA local
+Comment=Chat with the local AI (llama.cpp) in the terminal
+Comment[pt]=Conversar com a IA local (llama.cpp) no terminal
 Exec=alacritty --class AurttyIA,AurttyIA -e aichat
 Icon=aurtty-ia
 Type=Application

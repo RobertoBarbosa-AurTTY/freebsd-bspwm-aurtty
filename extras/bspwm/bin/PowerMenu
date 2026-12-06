@@ -14,11 +14,11 @@
 THEME="$HOME/.config/bspwm/config/rofi-themes/PowerMenu.rasi"
 
 # icon (Material Symbols ligature) | label | action
-_options="lock|Bloquear|Lock
-bedtime|Suspender|Suspend
-logout|Sair|Logout
-restart_alt|Reiniciar|Reboot
-power_settings_new|Desligar|Poweroff
+_options="lock|Lock|Lock
+bedtime|Suspend|Suspend
+logout|Log out|Logout
+restart_alt|Reboot|Reboot
+power_settings_new|Shut down|Poweroff
 timer|Timer|Timer"
 
 # Renders each option as a big icon with its label underneath
@@ -43,13 +43,13 @@ scheduled_shutdown() {
 	[ -n "$at" ] || return
 	left=$(((at - $(date +%s) + 59) / 60))
 	[ "$left" -lt 0 ] && return
-	printf '%s (em %dh %02dmin)' "$(gdate -d "@$at" +%H:%M)" $((left / 60)) $((left % 60))
+	printf '%s (in %dh %02dmin)' "$(gdate -d "@$at" +%H:%M)" $((left / 60)) $((left % 60))
 }
 
 main_message() {
 	msg="Uptime: $(uptime -p | sed -e 's/up //g')"
 	sched=$(scheduled_shutdown)
-	[ -n "$sched" ] && msg="$msg   |   󰔛 Desligamento agendado: $sched"
+	[ -n "$sched" ] && msg="$msg   |   󰔛 Shutdown scheduled: $sched"
 	printf '%s' "$msg"
 }
 
@@ -84,56 +84,56 @@ schedule() {
 			;;
 	esac
 	if [ -z "$at" ]; then
-		notify -u critical -i dialog-error "Timer" "Não foi possível agendar: $1"
+		notify -u critical -i dialog-error "Timer" "Could not schedule: $1"
 		return
 	fi
 	pkill -INT -x shutdown 2>/dev/null
 	if shutdown -p "+$(((at - now + 59) / 60))" >/dev/null 2>&1; then
 		echo "$at" > "$STATE"
-		notify -i system-shutdown "Desligamento agendado" "O computador vai desligar às $(scheduled_shutdown)"
+		notify -i system-shutdown "Shutdown scheduled" "The computer will shut down at $(scheduled_shutdown)"
 	else
-		notify -u critical -i dialog-error "Timer" "Não foi possível agendar: $1 (o usuário precisa estar no grupo operator)"
+		notify -u critical -i dialog-error "Timer" "Could not schedule: $1 (the user must be in the operator group)"
 	fi
 }
 
 timer_menu() {
 	sched=$(scheduled_shutdown)
 	if [ -n "$sched" ]; then
-		mesg="Agendado para $sched"
-		cancel="󰜺  Cancelar desligamento agendado"
+		mesg="Scheduled for $sched"
+		cancel="󰜺  Cancel scheduled shutdown"
 	else
-		mesg="Nenhum desligamento agendado"
+		mesg="No shutdown scheduled"
 		cancel=""
 	fi
 
 	choice=$(printf '%s\n' \
-		"󰔛  15 minutos" \
-		"󰔛  30 minutos" \
-		"󰔛  1 hora" \
-		"󰔛  2 horas" \
-		"󰔛  3 horas" \
-		"󰏫  Personalizado..." \
-		"$cancel" | sed '/^$/d' | rofi_list "Desligar em" "$mesg")
+		"󰔛  15 minutes" \
+		"󰔛  30 minutes" \
+		"󰔛  1 hour" \
+		"󰔛  2 hours" \
+		"󰔛  3 hours" \
+		"󰏫  Custom..." \
+		"$cancel" | sed '/^$/d' | rofi_list "Shut down in" "$mesg")
 
 	case "$choice" in
-		*"15 minutos") schedule +15 ;;
-		*"30 minutos") schedule +30 ;;
-		*"1 hora") schedule +60 ;;
-		*"2 horas") schedule +120 ;;
-		*"3 horas") schedule +180 ;;
-		*Personalizado*)
-			t=$(printf '' | rofi_list "Tempo" "Digite minutos (ex: 45) ou um horário (ex: 23:30) e aperte Enter" -theme-str 'listview { enabled: false; }' | tr -d ' ')
+		*"15 minutes") schedule +15 ;;
+		*"30 minutes") schedule +30 ;;
+		*"1 hour") schedule +60 ;;
+		*"2 hours") schedule +120 ;;
+		*"3 hours") schedule +180 ;;
+		*Custom*)
+			t=$(printf '' | rofi_list "Time" "Type minutes (e.g. 45) or a time (e.g. 23:30) and press Enter" -theme-str 'listview { enabled: false; }' | tr -d ' ')
 			case "$t" in
 				"") ;;
-				*[!0-9]*:*|*:*[!0-9]*) notify -u critical "Timer" "Horário inválido: $t" ;;
+				*[!0-9]*:*|*:*[!0-9]*) notify -u critical "Timer" "Invalid time: $t" ;;
 				*:*) schedule "$t" ;;
-				*[!0-9]*) notify -u critical "Timer" "Valor inválido: $t" ;;
+				*[!0-9]*) notify -u critical "Timer" "Invalid value: $t" ;;
 				*) schedule "+$t" ;;
 			esac
 			;;
-		*Cancelar*)
+		*Cancel*)
 			# SIGINT makes shutdown(8) remove /var/run/nologin before exiting
-			pkill -INT -x shutdown && rm -f "$STATE" && notify -i system-shutdown "Timer" "Desligamento agendado cancelado"
+			pkill -INT -x shutdown && rm -f "$STATE" && notify -i system-shutdown "Timer" "Scheduled shutdown cancelled"
 			;;
 	esac
 }

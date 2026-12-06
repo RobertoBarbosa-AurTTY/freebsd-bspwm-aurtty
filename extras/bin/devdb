@@ -15,7 +15,7 @@
 # bancos: postgres · mysql · valkey (Redis) · mongo
 set -eu
 
-# idioma: AURTTY_LANG, o da instalação (instalações antigas: pt) ou o do ambiente
+# language: AURTTY_LANG, the one chosen at install (older installs: pt) or the environment's
 CONF=/usr/local/etc/freebsd-bspwm-aurtty.conf
 IDIOMA=${AURTTY_LANG:-$(sed -n "s/^IDIOMA='\{0,1\}\([a-z]*\)'\{0,1\}$/\1/p" "$CONF" 2>/dev/null | head -n 1)}
 if [ -z "$IDIOMA" ]; then
@@ -58,7 +58,7 @@ case $acao in
     remove|delete|destroy) acao=apagar ;; list) acao=lista ;; help) acao=ajuda ;;
 esac
 
-# precisa de root: pede a senha uma vez (o FreeBSD não vem com sudo)
+# needs root: asks for the password once (FreeBSD does not ship sudo)
 if [ "$(id -u)" -ne 0 ]; then
     case $acao in -h|--help|ajuda) uso ;; esac
     L "devdb needs root (root password):" "devdb precisa de root (senha do root):"; echo
@@ -67,7 +67,7 @@ fi
 
 command -v bastille >/dev/null || erro "$(L "bastille is not installed (pkg install bastille)" "bastille não instalado (pkg install bastille)")"
 LOG=/var/log/devdb.log
-# roda o bastille em silêncio; se falhar, mostra o fim do log
+# runs bastille quietly; on failure, shows the end of the log
 b() {
     echo ">> bastille $*" >>"$LOG"
     bastille "$@" >>"$LOG" 2>&1 || { tail -15 "$LOG" >&2; erro "$(L failed falhou): bastille $* (log: $LOG)"; }
@@ -107,7 +107,7 @@ criar() {
     fi
     cor '1;34' "$(L "creating jail $J..." "criando a jail $J...")"
     b create "$J" "$REL" inherit
-    # memória compartilhada do System V própria da jail (Postgres precisa)
+    # jail-private System V shared memory (Postgres needs it)
     for k in sysvshm sysvsem sysvmsg; do b config "$J" set "$k" new; done
     b restart "$J"
     cor '1;34' "$(L "installing $banco..." "instalando $banco...")"
@@ -120,11 +120,11 @@ criar() {
         mysql)
             b pkg "$J" install -y mariadb114-server
             b sysrc "$J" mysql_enable=YES
-            # só nesta máquina: sem isso o MariaDB escuta em todas as interfaces (rede local)
+            # this machine only: without it MariaDB listens on all interfaces (local network)
             b sysrc "$J" mysql_args="--bind-address=127.0.0.1"
             b service "$J" mysql-server start
             sleep 3
-            # usuário dev/dev só local; o anônimo ''@localhost teria prioridade e negaria o acesso
+            # local-only dev/dev user; the anonymous ''@localhost would take precedence and deny access
             b cmd "$J" mariadb -e "DROP USER IF EXISTS ''@'localhost'; DROP USER IF EXISTS ''@'$J'; CREATE USER IF NOT EXISTS 'dev'@'localhost' IDENTIFIED BY 'dev'; CREATE USER IF NOT EXISTS 'dev'@'127.0.0.1' IDENTIFIED BY 'dev'; GRANT ALL ON *.* TO 'dev'@'localhost' WITH GRANT OPTION; GRANT ALL ON *.* TO 'dev'@'127.0.0.1' WITH GRANT OPTION; FLUSH PRIVILEGES;" ;;
         valkey)
             b pkg "$J" install -y valkey

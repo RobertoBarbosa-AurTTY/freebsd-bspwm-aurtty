@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """
-Pilares da Criacao (Nebulosa da Aguia, M16) para o terminal, procedural.
+Pillars of Creation (Eagle Nebula, M16) for the terminal, procedural.
 
-Tres colunas de gas e poeira (escuras, bordas douradas iluminadas por cima pelas
-estrelas jovens do aglomerado NGC 6611) sobre o gas ionizado azul-esverdeado,
-na paleta do Hubble. Animacao: so as estrelas piscam
-(caracteres · + ✦ por cima do gas, que fica parado).
+Three columns of gas and dust (dark, with golden edges lit from above by the
+young stars of the NGC 6611 cluster) over the blue-green ionized gas,
+in the Hubble palette. Animation: only the stars twinkle
+(characters · + ✦ on top of the gas, which stays still).
 
-Saida: ANSI truecolor com "▀" (2 pixels por celula), mesmo formato do buraco negro.
-Uso: render.py [largura] [linhas] [fase 0..1] > quadro.ansi
-     render.py 56 16 --frames 48 frames/          (gera o loop inteiro)
-     render.py [largura] [linhas] [fase] --png arquivo.png   (previa ampliada)
+Output: ANSI truecolor with "▀" (2 pixels per cell), same format as the black hole.
+Usage: render.py [width] [rows] [phase 0..1] > frame.ansi
+       render.py 56 16 --frames 48 frames/          (generates the whole loop)
+       render.py [width] [rows] [phase] --png file.png   (enlarged preview)
 """
 import math
 import random
@@ -23,11 +23,11 @@ ROWS = int(sys.argv[2]) if len(sys.argv) > 2 else 16
 PHASE = float(sys.argv[3]) if len(sys.argv) > 3 and not sys.argv[3].startswith("--") else 0.0
 PNG = sys.argv[5] if len(sys.argv) > 5 and sys.argv[4] == "--png" else None
 H = ROWS * 2
-SS = 3                      # superamostragem por eixo
+SS = 3                      # supersampling per axis
 TAU = 2 * math.pi
 
 
-# ---------- ruido (value noise + fbm), deterministico ----------
+# ---------- noise (value noise + fbm), deterministic ----------
 def _h(ix, iy, s):
     n = (ix * 374761393 + iy * 668265263 + s * 1442695041) & 0xFFFFFFFF
     n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
@@ -62,17 +62,17 @@ def smooth(e0, e1, x):
     return t * t * (3 - 2 * t)
 
 
-# ---------- cena ----------
-# animacao em loop: a fase percorre um circulo no espaco do ruido
-# gas parado (so as estrelas cintilam): fase fixa no ruido
+# ---------- scene ----------
+# looping animation: the phase travels a circle in noise space
+# still gas (only the stars twinkle): fixed phase in the noise
 PX, PY = 0.35, 0.0
 
-# pilares: (x da base, x do topo, v do topo, meia-largura base, meia-largura topo, semente)
-# coordenadas: u em [0, 1.75] (proporcao da tela), v em [0, 1] de cima para baixo
+# pillars: (base x, top x, top v, base half-width, top half-width, seed)
+# coordinates: u in [0, 1.75] (screen aspect ratio), v in [0, 1] top to bottom
 PILLARS = [
-    (0.50, 0.58, 0.04, 0.17, 0.060, 3),   # esquerdo: o mais alto, inclinado
-    (0.98, 1.00, 0.36, 0.13, 0.050, 7),   # do meio
-    (1.42, 1.38, 0.55, 0.11, 0.040, 11),  # direito: o menor
+    (0.50, 0.58, 0.04, 0.17, 0.060, 3),   # left: the tallest, tilted
+    (0.98, 1.00, 0.36, 0.13, 0.050, 7),   # middle
+    (1.42, 1.38, 0.55, 0.11, 0.040, 11),  # right: the smallest
 ]
 
 TEAL_DEEP = [0.02, 0.07, 0.10]
@@ -86,31 +86,31 @@ RIM_HOT = [1.00, 0.95, 0.80]
 
 
 def pillar_field(u, v):
-    """Retorna (dentro 0..1, proximidade da borda iluminada 0..1, nucleo 0..1)."""
+    """Returns (inside 0..1, closeness to the lit edge 0..1, core 0..1)."""
     best = (0.0, 0.0, 0.0)
     for xb, xt, vt, wb, wt, s in PILLARS:
-        # borda "fervendo": deforma o dominio com ruido animado
+        # "boiling" edge: warps the domain with animated noise
         wu = (fbm(u * 6 + PX, v * 6 + PY, s, 4) - 0.5) * 0.10
         wv = (fbm(u * 6 + 40 + PX, v * 6 + PY, s + 1, 4) - 0.5) * 0.06
         uu, vv = u + wu, v + wv
         top = vt + (fbm(uu * 9, 3.0, s + 2, 3) - 0.5) * 0.08
         if vv < top - 0.05:
             continue
-        t = max(0.0, min(1.0, (vv - top) / (1.0 - top)))   # 0 no topo, 1 na base
+        t = max(0.0, min(1.0, (vv - top) / (1.0 - top)))   # 0 at the top, 1 at the base
         xc = xt + (xb - xt) * t
         w = wt + (wb - wt) * t ** 1.2
-        w *= 1.0 + (fbm(uu * 4, vv * 8, s + 3, 3) - 0.5) * 0.5   # protuberancias
-        d = abs(uu - xc) / w                     # 0 no eixo, 1 na borda
-        dt = (vv - top) / 0.05                  # perto do topo arredondado
+        w *= 1.0 + (fbm(uu * 4, vv * 8, s + 3, 3) - 0.5) * 0.5   # bumps
+        d = abs(uu - xc) / w                     # 0 on the axis, 1 at the edge
+        dt = (vv - top) / 0.05                  # near the rounded top
         cap = math.sqrt(max(0.0, 1 - (1 - min(1.0, dt)) ** 2)) if dt < 1 else 1.0
         d = d / max(0.05, cap)
         inside = smooth(1.08, 0.92, d)
         if inside <= best[0]:
             continue
-        # luz vem de cima (e um pouco da direita): borda superior e lado direito brilham
+        # light comes from above (and a bit from the right): top edge and right side glow
         side = 0.55 + 0.45 * (1 if uu > xc else 0.35)
         rim = smooth(0.62, 0.98, d) * side + (1 - min(1.0, dt * 0.6)) * 0.9
-        rim *= 1.0 - 0.75 * t                    # base fica na sombra
+        rim *= 1.0 - 0.75 * t                    # base stays in shadow
         core = smooth(0.7, 0.0, d) * t
         best = (inside, max(0.0, min(1.0, rim)), core)
     return best
@@ -119,7 +119,7 @@ def pillar_field(u, v):
 def background(u, v):
     n = fbm(u * 2.2 + PX * 0.6, v * 2.2 + PY * 0.6, 101, 5)
     n2 = fbm(u * 5 + 9 - PY, v * 5 + PX, 202, 4)
-    # gas azul-esverdeado mais denso no alto, dourado em volta dos pilares, fundo escuro embaixo
+    # blue-green gas denser at the top, golden around the pillars, dark background at the bottom
     c = mix(TEAL_DEEP, TEAL, smooth(0.30, 0.75, n))
     c = mix(c, GREEN, smooth(0.55, 0.85, n2) * 0.6)
     glow = 0.0
@@ -129,7 +129,7 @@ def background(u, v):
         glow += math.exp(-(dx * dx + dy * dy)) * 0.55
     c = mix(c, GOLD_GAS, min(0.8, glow * smooth(0.3, 0.7, n2)))
     c = [x * (0.55 + 0.45 * (1 - v * 0.6)) for x in c]
-    # filamentos escuros de poeira
+    # dark dust filaments
     dark = smooth(0.62, 0.80, fbm(u * 3.5 - PX, v * 3.5, 303, 4))
     return mix(c, [x * 0.25 for x in c], dark * 0.7)
 
@@ -146,9 +146,9 @@ def sample(u, v):
     return mix(bg, body, inside)
 
 
-# estrelas: desenhadas como caracteres (· + ✦) por cima da celula, nao como pixel quadrado
+# stars: drawn as characters (· + ✦) on top of the cell, not as a square pixel
 rng = random.Random(618)
-STARS = []          # (coluna, linha, brilho, fase, ciclos por loop, cor)
+STARS = []          # (column, row, brightness, phase, cycles per loop, color)
 _used = set()
 while len(STARS) < int(W * ROWS / 26):
     cx, cy = rng.randrange(W), rng.randrange(ROWS)
@@ -160,7 +160,7 @@ while len(STARS) < int(W * ROWS / 26):
 
 
 def render():
-    """Gas e pilares (sem estrelas): calculado uma vez so."""
+    """Gas and pillars (no stars): computed only once."""
     img = []
     for y in range(H):
         row = []
@@ -179,7 +179,7 @@ def render():
 
 
 def star_glyph(b):
-    """Brilho 0..1 -> caractere: some, ponto, cruz, estrela de 4 pontas."""
+    """Brightness 0..1 -> character: hidden, dot, cross, 4-pointed star."""
     if b < 0.18:
         return None
     if b < 0.45:
@@ -215,7 +215,7 @@ def write_png(path, pix, scale=8):
 def frame(pix, phase):
     stars = {}
     for cx, cy, b, ph, k, col in STARS:
-        tw = b * (0.5 + 0.5 * math.cos(TAU * (k * phase + ph))) ** 1.5    # pisca k vezes por loop
+        tw = b * (0.5 + 0.5 * math.cos(TAU * (k * phase + ph))) ** 1.5    # twinkles k times per loop
         g = star_glyph(tw)
         if g:
             stars[(cx, cy)] = (g, tw, col)
@@ -239,7 +239,7 @@ def frame(pix, phase):
 
 
 if __name__ == "__main__":
-    # render.py W ROWS --frames N pasta  -> gera N quadros em loop (gas calculado uma vez)
+    # render.py W ROWS --frames N folder  -> generates N looping frames (gas computed once)
     img = render()
     pix = [[tonemap(img[y][x]) for x in range(W)] for y in range(H)]
     if "--frames" in sys.argv:

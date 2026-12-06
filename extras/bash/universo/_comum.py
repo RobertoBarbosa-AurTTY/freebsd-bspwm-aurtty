@@ -1,18 +1,18 @@
 """
-Base comum das figuras procedurais novas (caranguejo, etacarinae, vycma).
+Common base for the newer procedural figures (caranguejo, etacarinae, vycma).
 
-Cada render.py descreve a cena com funções de (u, v), onde u vai de 0 a 1,75
-(proporção da tela) e v de 0 a 1 (de cima para baixo), e chama run():
+Each render.py describes the scene with functions of (u, v), where u goes from 0 to 1.75
+(screen aspect ratio) and v from 0 to 1 (top to bottom), and calls run():
 
-  fundo(u, v)            -> [r, g, b]          parte parada (calculada uma vez)
-  dinamico(u, v, fase)   -> ([r, g, b], alfa)  parte que muda a cada quadro (opcional)
-                            resultado = fundo * (1 - alfa) + rgb
-  evitar(u, v)           -> True onde não pode haver estrela de primeiro plano
+  fundo(u, v)            -> [r, g, b]          static part (computed once)
+  dinamico(u, v, fase)   -> ([r, g, b], alfa)  part that changes every frame (optional)
+                            result = fundo * (1 - alfa) + rgb
+  evitar(u, v)           -> True where no foreground star may appear
 
-Saída: ANSI truecolor com "▀" (2 pixels por célula), igual às outras figuras.
-Uso: render.py [largura] [linhas] [fase 0..1] > quadro.ansi
-     render.py 56 16 --frames 48 frames/          (gera o loop inteiro)
-     render.py 56 16 0 --png arquivo.png          (prévia ampliada)
+Output: ANSI truecolor with "▀" (2 pixels per cell), same as the other figures.
+Usage: render.py [width] [rows] [phase 0..1] > frame.ansi
+       render.py 56 16 --frames 48 frames/          (generates the whole loop)
+       render.py 56 16 0 --png file.png             (enlarged preview)
 """
 import glob
 import math
@@ -25,7 +25,7 @@ import zlib
 TAU = 2 * math.pi
 
 
-# ---------- ruído (value noise + fbm), determinístico ----------
+# ---------- noise (value noise + fbm), deterministic ----------
 def _h(ix, iy, s):
     n = (ix * 374761393 + iy * 668265263 + s * 1442695041) & 0xFFFFFFFF
     n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
@@ -52,7 +52,7 @@ def fbm(x, y, s=0, oct=5):
 
 
 def ridged(x, y, s=0, oct=4):
-    """Ruído de cristas: linhas finas e ramificadas (filamentos)."""
+    """Ridged noise: thin, branching lines (filaments)."""
     return 1.0 - abs(2.0 * fbm(x, y, s, oct) - 1.0)
 
 
@@ -70,9 +70,9 @@ def rot(dx, dy, ang):
     return dx * c - dy * s, dx * s + dy * c
 
 
-# ---------- planetas ----------
+# ---------- planets ----------
 def esfera(dx, dy, r):
-    """Normal (nx, ny, nz) do ponto da esfera de raio r visto de frente, ou None fora dela."""
+    """Normal (nx, ny, nz) of the point on a sphere of radius r seen head-on, or None outside it."""
     x, y = dx / r, dy / r
     q = x * x + y * y
     if q >= 1.0:
@@ -81,7 +81,7 @@ def esfera(dx, dy, r):
 
 
 def gira(nx, ny, nz, ang, incl=0.0):
-    """Gira a normal em torno do eixo do planeta (ang) e inclina o eixo (incl)."""
+    """Rotates the normal around the planet's axis (ang) and tilts the axis (incl)."""
     if incl:
         ny, nz = ny * math.cos(incl) - nz * math.sin(incl), ny * math.sin(incl) + nz * math.cos(incl)
     c, s = math.cos(ang), math.sin(ang)
@@ -89,11 +89,11 @@ def gira(nx, ny, nz, ang, incl=0.0):
 
 
 def ruido3(x, y, z, s=0, oct=4):
-    """Ruído 3D aproximado (soma de três planos): sem emenda numa esfera que gira."""
+    """Approximate 3D noise (sum of three planes): seamless on a rotating sphere."""
     return (fbm(x, y, s, oct) + fbm(y + 3.1, z, s + 5, oct) + fbm(z + 7.7, x, s + 11, oct)) / 3.0
 
 
-LUZ = (-0.62, -0.32, 0.72)       # Sol vindo de cima/esquerda/frente
+LUZ = (-0.62, -0.32, 0.72)       # Sun coming from top/left/front
 
 
 def luz(nx, ny, nz, amb=0.03):
@@ -102,7 +102,7 @@ def luz(nx, ny, nz, amb=0.03):
 
 
 def lua(u, v, cx, cy, r, cor, amb=0.04):
-    """Lua pequena iluminada: (rgb, alfa) ou None."""
+    """Small lit moon: (rgb, alpha) or None."""
     n = esfera(u - cx, v - cy, r)
     if not n:
         return None
@@ -111,12 +111,12 @@ def lua(u, v, cx, cy, r, cor, amb=0.04):
 
 
 def ceu(u, v, s=0):
-    """Fundo estrelado bem escuro com um pouco de poeira."""
+    """Very dark starry background with a little dust."""
     g = fbm(u * 3, v * 3, s, 4)
     return [0.003 + 0.008 * smooth(0.6, 0.9, g), 0.003 + 0.005 * smooth(0.6, 0.9, g), 0.008 + 0.014 * smooth(0.55, 0.9, g)]
 
 
-# ---------- saída ----------
+# ---------- output ----------
 def tonemap(c):
     out = []
     for x in c:
@@ -161,7 +161,7 @@ def run(fundo, dinamico=None, evitar=None, semente=1, ss=3, ss_din=2):
     def uv(x, y, sx, sy, n):
         return (x + (sx + 0.5) / n) / W * 1.75, (y + (sy + 0.5) / n) / H
 
-    # parte parada, com superamostragem
+    # static part, supersampled
     base = []
     for y in range(H):
         row = []
@@ -175,7 +175,7 @@ def run(fundo, dinamico=None, evitar=None, semente=1, ss=3, ss_din=2):
             row.append([a / (ss * ss) for a in acc])
         base.append(row)
 
-    # estrelas de primeiro plano (caracteres que piscam)
+    # foreground stars (twinkling characters)
     rng = random.Random(semente)
     stars, usados, tent = [], set(), 0
     while len(stars) < int(W * ROWS / 22) and tent < 5000:

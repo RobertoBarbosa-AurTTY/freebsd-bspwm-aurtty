@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """
-Ray tracer de buraco negro (Schwarzschild) para o terminal.
+Black hole (Schwarzschild) ray tracer for the terminal.
 
-Cada raio de luz e integrado na geometria de Schwarzschild (unidades com rs = 1),
-usando a forma classica  a = -1.5 * h^2 * r_vec / r^5  (h = momento angular),
-que reproduz exatamente a curvatura da luz. O disco de acrecao e fino, no plano
-y = 0, com perfil de temperatura de Shakura-Sunyaev e efeito Doppler relativistico
-(o lado que se aproxima fica mais brilhante e azulado, o que se afasta mais escuro).
+Each light ray is integrated in the Schwarzschild geometry (units with rs = 1),
+using the classic form  a = -1.5 * h^2 * r_vec / r^5  (h = angular momentum),
+which exactly reproduces the bending of light. The accretion disk is thin, in the
+y = 0 plane, with a Shakura-Sunyaev temperature profile and relativistic Doppler effect
+(the approaching side is brighter and bluer, the receding side darker).
 
-Saida: arquivo ANSI truecolor usando o caractere "▀" (2 pixels por celula).
-Uso: render.py [largura_colunas] [altura_linhas] [fase] > quadro.ansi
-(fase = tempo da animacao: o plasma gira mais rapido perto do buraco, lei de Kepler)
+Output: ANSI truecolor file using the "▀" character (2 pixels per cell).
+Usage: render.py [width_columns] [height_rows] [phase] > frame.ansi
+(phase = animation time: the plasma spins faster near the hole, Kepler's law)
 """
 import math
 import sys
@@ -19,15 +19,15 @@ from multiprocessing import Pool
 W = int(sys.argv[1]) if len(sys.argv) > 1 else 80
 ROWS = int(sys.argv[2]) if len(sys.argv) > 2 else 20
 PHASE = float(sys.argv[3]) if len(sys.argv) > 3 else 0.0
-H = ROWS * 2                      # pixels verticais (meio-bloco)
+H = ROWS * 2                      # vertical pixels (half-block)
 
-CAM_DIST = 26.0                   # distancia da camera (em raios de Schwarzschild)
-INCL = math.radians(87.5)         # quase de lado, como o Gargantua
-FOV = 0.47                        # campo de visao horizontal (radianos)
-R_IN, R_OUT = 1.7, 11.0           # Gargantua gira muito rapido: o disco chega quase ao horizonte
+CAM_DIST = 26.0                   # camera distance (in Schwarzschild radii)
+INCL = math.radians(87.5)         # almost edge-on, like Gargantua
+FOV = 0.47                        # horizontal field of view (radians)
+R_IN, R_OUT = 1.7, 11.0           # Gargantua spins very fast: the disk reaches almost to the horizon
 STAR_SEED = 1337
-SS = 3                            # superamostragem: SS x SS raios por pixel
-DOPPLER = 0.25                    # Gargantua: Doppler quase removido (como no filme)
+SS = 3                            # supersampling: SS x SS rays per pixel
+DOPPLER = 0.25                    # Gargantua: Doppler almost removed (as in the movie)
 
 
 def norm(v):
@@ -39,7 +39,7 @@ def cross(a, b):
     return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
 
 
-# camera: olha para a origem, levemente acima do plano do disco
+# camera: looks at the origin, slightly above the disk plane
 cam = (0.0, CAM_DIST * math.cos(INCL), -CAM_DIST * math.sin(INCL))
 fwd = norm((-cam[0], -cam[1], -cam[2]))
 right = norm(cross((0.0, 1.0, 0.0), fwd))
@@ -47,7 +47,7 @@ up = cross(fwd, right)
 
 
 def blackbody(t):
-    """t em [0, ~1.6]: cor aproximada de corpo negro (vermelho -> laranja -> branco -> azulado)."""
+    """t in [0, ~1.6]: approximate black-body color (red -> orange -> white -> bluish)."""
     stops = [
         (0.00, (0.0, 0.0, 0.0)),
         (0.15, (0.45, 0.05, 0.0)),
@@ -67,7 +67,7 @@ def blackbody(t):
 
 
 def gold(t):
-    """Paleta do Gargantua: laranja queimado -> dourado -> branco quente."""
+    """Gargantua palette: burnt orange -> golden -> warm white."""
     stops = [(0.0, (0.55, 0.20, 0.03)), (0.45, (0.95, 0.55, 0.15)),
              (0.75, (1.00, 0.78, 0.42)), (1.00, (1.00, 0.92, 0.75))]
     t = max(0.0, min(1.0, t))
@@ -79,25 +79,25 @@ def gold(t):
 
 
 def disk_color(p, d):
-    """Cor emitida pelo disco no ponto p, para um foton viajando na direcao d."""
+    """Color emitted by the disk at point p, for a photon traveling in direction d."""
     r = math.hypot(p[0], p[2])
-    # temperatura (Shakura-Sunyaev, com borda interna em R_IN)
+    # temperature (Shakura-Sunyaev, with inner edge at R_IN)
     temp = (R_IN / r) ** 0.75 * max(0.0, 1.0 - math.sqrt(R_IN / r)) ** 0.25
-    temp /= 0.488                  # normaliza o pico em ~1
-    # velocidade orbital kepleriana (rs = 1): v = sqrt(1 / (2 (r - 1)))
+    temp /= 0.488                  # normalize the peak to ~1
+    # Keplerian orbital velocity (rs = 1): v = sqrt(1 / (2 (r - 1)))
     v = min(0.75, math.sqrt(0.5 / (r - 1.0)))
-    vel = (-p[2] / r * v, 0.0, p[0] / r * v)          # rotacao no plano xz
+    vel = (-p[2] / r * v, 0.0, p[0] / r * v)          # rotation in the xz plane
     gamma = 1.0 / math.sqrt(1.0 - v * v)
-    # o foton chega a camera viajando ao longo de -d (raio tracado ao contrario)
+    # the photon reaches the camera traveling along -d (ray traced backwards)
     cos_t = -(vel[0] * d[0] + vel[1] * d[1] + vel[2] * d[2]) / v
-    g = 1.0 / (gamma * (1.0 - v * cos_t))              # fator Doppler
-    g *= math.sqrt(1.0 - 1.0 / r)                      # desvio gravitacional
+    g = 1.0 / (gamma * (1.0 - v * cos_t))              # Doppler factor
+    g *= math.sqrt(1.0 - 1.0 / r)                      # gravitational redshift
     g = 1.0 + (g - 1.0) * DOPPLER
     intensity = temp ** 4 * g ** 3.5
-    # textura sutil de turbulencia (aneis)
-    # rotacao diferencial: velocidade angular ~ r^-1.5 (o interior gira mais rapido)
+    # subtle turbulence texture (rings)
+    # differential rotation: angular velocity ~ r^-1.5 (the inside spins faster)
     ang = math.atan2(p[2], p[0]) - PHASE * (R_IN / r) ** 1.5
-    # bracos espirais de plasma mais quente + faixas finas de turbulencia
+    # spiral arms of hotter plasma + thin turbulence bands
     arms = (0.5 + 0.5 * math.sin(3.0 * ang - 4.0 * math.log(r))) ** 2
     tex = 0.72 + 0.32 * arms + 0.08 * math.sin(r * 5.3 + 2.0 * math.sin(ang * 3.0 + r))
     c = gold(temp * g)
@@ -106,7 +106,7 @@ def disk_color(p, d):
 
 
 def star_color(d):
-    """Campo de estrelas procedural (deterministico) na direcao d."""
+    """Procedural (deterministic) star field in direction d."""
     u = math.atan2(d[0], d[2])
     v = math.asin(max(-1.0, min(1.0, d[1])))
     cu, cv = int(u * 90), int(v * 90)
@@ -116,7 +116,7 @@ def star_color(d):
         b = 0.10 + (h >> 8) % 100 / 400.0
         tint = (h >> 16) % 3
         return (b * (0.85 if tint == 0 else 1.0), b * 0.95, b * (1.0 if tint else 0.8))
-    return (0.0008, 0.0008, 0.0016)   # fundo do espaco: quase preto, levemente azulado
+    return (0.0008, 0.0008, 0.0016)   # space background: almost black, slightly bluish
 
 
 def trace(px, py):
@@ -130,28 +130,28 @@ def trace(px, py):
     h = cross(p, vel)
     h2 = h[0] * h[0] + h[1] * h[1] + h[2] * h[2]
     col = [0.0, 0.0, 0.0]
-    alpha = 1.0                    # transparencia restante (disco e semi-opaco)
+    alpha = 1.0                    # remaining transparency (disk is semi-opaque)
     for _ in range(3000):
         r2 = p[0] * p[0] + p[1] * p[1] + p[2] * p[2]
         r = math.sqrt(r2)
-        if r < 1.0:                # caiu no horizonte de eventos
+        if r < 1.0:                # fell into the event horizon
             return col, True
-        if r > CAM_DIST * 1.6:     # escapou: fundo transparente (sem estrelas)
+        if r > CAM_DIST * 1.6:     # escaped: transparent background (no stars)
             return col, False
         dt = 0.08 * min(r, 6.0) if r < 8 else 0.4
-        # integracao (Verlet) da equacao de geodesica nula
+        # (Verlet) integration of the null geodesic equation
         a = -1.5 * h2 / (r2 * r2 * r)
         np_ = [p[i] + vel[i] * dt + 0.5 * a * p[i] * dt * dt for i in range(3)]
         rn = math.sqrt(np_[0] ** 2 + np_[1] ** 2 + np_[2] ** 2)
         an = -1.5 * h2 / (rn ** 5)
         nv = [vel[i] + 0.5 * (a * p[i] + an * np_[i]) * dt for i in range(3)]
-        # cruzou o plano do disco?
+        # crossed the disk plane?
         if (p[1] > 0) != (np_[1] > 0):
             f = p[1] / (p[1] - np_[1])
             hit = [p[i] + (np_[i] - p[i]) * f for i in range(3)]
             rh = math.hypot(hit[0], hit[2])
             if R_IN <= rh <= R_OUT:
-                edge = min(1.0, (R_OUT - rh) / 5.0) ** 1.5      # borda externa suave
+                edge = min(1.0, (R_OUT - rh) / 5.0) ** 1.5      # soft outer edge
                 c = disk_color(hit, norm(vel))
                 op = 0.92 * edge
                 for i in range(3):
@@ -166,7 +166,7 @@ def trace(px, py):
 def render_row(py):
     row = []
     for px in range(W):
-        acc = [0.0, 0.0, 0.0, 0.0]          # r, g, b, fracao dentro do horizonte
+        acc = [0.0, 0.0, 0.0, 0.0]          # r, g, b, fraction inside the horizon
         for j in range(SS):
             for i in range(SS):
                 c, hole = trace(px + (i + 0.5) / SS, py + (j + 0.5) / SS)
@@ -180,18 +180,18 @@ def render_row(py):
 def tonemap(c):
     out = []
     for x in c:
-        x = 1.0 - math.exp(-1.0 * x)                     # exposicao (estilo filme)
+        x = 1.0 - math.exp(-1.0 * x)                     # exposure (film style)
         x = x ** (1 / 2.2)                               # gamma
         out.append(x)
     lum = 0.3 * out[0] + 0.6 * out[1] + 0.1 * out[2]
-    sat = 1.7                                           # cor mais quente/saturada
+    sat = 1.7                                           # warmer/more saturated color
     return [max(0, min(255, int((lum + (x - lum) * sat) * 255 + 0.5))) for x in out]
 
 
 if __name__ == "__main__":
     with Pool() as pool:
         img = pool.map(render_row, range(H))
-    # bloom: brilho suave em volta das areas mais claras (como lente de camera)
+    # bloom: soft glow around the brightest areas (like a camera lens)
     glow = [[[0.0] * 3 for _ in range(W)] for _ in range(H)]
     R = 3
     for y in range(H):
@@ -207,7 +207,7 @@ if __name__ == "__main__":
                             for i in range(3):
                                 glow[yy][xx][i] += c[i] * w
     pix = [[tonemap([img[y][x][i] + glow[y][x][i] for i in range(3)]) for x in range(W)] for y in range(H)]
-    # fundo transparente: so pinta o pixel se tiver disco/brilho ou se for a sombra (preta)
+    # transparent background: only paint the pixel if it has disk/glow or is the shadow (black)
     opaque = [[img[y][x][3] >= 0.5 or max(pix[y][x]) >= 34 for x in range(W)] for y in range(H)]
     for y in range(H):
         for x in range(W):

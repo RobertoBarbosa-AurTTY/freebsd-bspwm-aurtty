@@ -1,11 +1,11 @@
-"""Gera extras/fonts/AurTTYIcons.otf: glifo próprio em U+E000 com um buraco negro
-(anel do horizonte de eventos e disco de acreção inclinado passando na frente).
-A parte de trás do disco some atrás do anel e a da frente abre um vão no anel,
-para continuar legível no tamanho da barra (~20 px).
-O glifo do ArchBSD (homenagem no wallpaper aurtty-pacbsd) é copiado, pelo nome
-"archbsd", da fonte atual para U+E001.
-Requer: pip install fonttools skia-pathops pillow
-Uso: python tools/gerar-icone-aurtty.py extras/fonts/AurTTYIcons.otf saida.otf preview.png"""
+"""Generates extras/fonts/AurTTYIcons.otf: our own glyph at U+E000 with a black hole
+(event horizon ring and a tilted accretion disk passing in front).
+The back of the disk disappears behind the ring and the front cuts a gap in the ring,
+so it stays legible at bar size (~20 px).
+The ArchBSD glyph (tribute in the aurtty-pacbsd wallpaper) is copied, by the name
+"archbsd", from the current font to U+E001.
+Requires: pip install fonttools skia-pathops pillow
+Usage: python tools/gerar-icone-aurtty.py extras/fonts/AurTTYIcons.otf saida.otf preview.png"""
 import math
 import sys
 
@@ -20,7 +20,7 @@ atual, saida, preview = sys.argv[1:4]
 CODEPOINT = 0xE000
 CODEPOINT_ARCHBSD = 0xE001
 
-# glifo ArchBSD da fonte atual (antes em U+E000, depois em U+E001; sempre com o nome "archbsd")
+# ArchBSD glyph from the current font (formerly at U+E000, later at U+E001; always named "archbsd")
 _antiga = TTFont(atual)
 _gs = _antiga.getGlyphSet()
 _larg_arch, _lsb_arch = _antiga["hmtx"]["archbsd"]
@@ -43,7 +43,7 @@ def poligono(pts):
 
 def tracar(p, largura, cap=pathops.LineCap.BUTT_CAP, join=pathops.LineJoin.MITER_JOIN):
     p.stroke(largura, cap, join, 10)
-    p.convertConicsToQuads()  # o stroke do skia gera CONIC, que a fonte não aceita
+    p.convertConicsToQuads()  # skia's stroke produces CONIC, which the font does not accept
     p.simplify()
     return p
 
@@ -56,7 +56,7 @@ def uniao(*partes):
 
 
 def elipse(cx, cy, rx, ry, ang, n=120):
-    """elipse rotacionada (graus), como polígono"""
+    """rotated ellipse (degrees), as a polygon"""
     c, s_ = math.cos(math.radians(ang)), math.sin(math.radians(ang))
     pts = []
     for i in range(n):
@@ -67,21 +67,21 @@ def elipse(cx, cy, rx, ry, ang, n=120):
 
 
 def anel(cx, cy, r_ext, r_int, desloc=0):
-    """anel mais grosso em cima (o disco de trás curvado pela gravidade)"""
+    """ring thicker at the top (the back of the disk bent by gravity)"""
     return pathops.op(elipse(cx, cy + desloc, r_ext, r_ext, 0), elipse(cx, cy - desloc, r_int, r_int, 0),
                       pathops.PathOp.DIFFERENCE)
 
 
-CY = 192                     # centro vertical (meio entre -64 e 448)
-R_EXT, R_INT = 140, 84       # anel do horizonte de eventos (o miolo fica vazado)
-ANG = 11                     # inclinação do disco
+CY = 192                     # vertical center (midway between -64 and 448)
+R_EXT, R_INT = 140, 84       # event horizon ring (the core is hollow)
+ANG = 11                     # disk tilt
 VAO = 16
 
 horizonte = anel(CX, CY, R_EXT, R_INT, 14)
-# afina nas pontas (raios x quase iguais) e engrossa no meio (raios y diferentes)
+# thin at the ends (nearly equal x radii) and thick in the middle (different y radii)
 disco = pathops.op(elipse(CX, CY, 252, 78, ANG), elipse(CX, CY, 222, 24, ANG), pathops.PathOp.DIFFERENCE)
 
-# metade da frente do disco = abaixo do eixo maior
+# front half of the disk = below the major axis
 c, s_ = math.cos(math.radians(ANG)), math.sin(math.radians(ANG))
 def rot(x, y):
     return (CX + x * c - y * s_, CY + x * s_ + y * c)
@@ -89,7 +89,7 @@ abaixo = poligono([rot(-400, 0), rot(400, 0), rot(400, -400), rot(-400, -400)])
 frente = pathops.op(disco, abaixo, pathops.PathOp.INTERSECTION)
 tras = pathops.op(disco, frente, pathops.PathOp.DIFFERENCE)
 
-# a parte de trás some atrás da esfera; a da frente abre um vão no anel
+# the back part disappears behind the sphere; the front cuts a gap in the ring
 tras = pathops.op(tras, elipse(CX, CY + 14, R_EXT + VAO, R_EXT + VAO, 0), pathops.PathOp.DIFFERENCE)
 folga = uniao(tracar(pathops.Path(frente), VAO * 2, pathops.LineCap.ROUND_CAP, pathops.LineJoin.ROUND_JOIN), frente)
 horizonte = pathops.op(horizonte, folga, pathops.PathOp.DIFFERENCE)
@@ -129,13 +129,13 @@ fb.setupHorizontalMetrics({".notdef": (UPM // 2, 0), "aurtty": (largura, MARGEM)
                            "archbsd": (_larg_arch, _lsb_arch)})
 fb.setupHorizontalHeader(ascent=ASC, descent=DESC)
 fb.setupNameTable({"familyName": "AurTTY Icons", "styleName": "Regular",
-                   "copyright": "U+E000: glifo próprio (buraco negro), GPL-3.0; "
-                                "U+E001: inspirado no logo do ArchBSD, base Material Design Icons (Apache-2.0)"})
+                   "copyright": "U+E000: original glyph (black hole), GPL-3.0; "
+                                "U+E001: inspired by the ArchBSD logo, based on Material Design Icons (Apache-2.0)"})
 fb.setupOS2(sTypoAscender=ASC, sTypoDescender=DESC, usWinAscent=ASC, usWinDescent=-DESC)
 fb.setupPost()
 fb.save(saida)
 
-# --- prévia: grande, médio e nos tamanhos da barra ---
+# --- preview: large, medium and at bar sizes ---
 img = Image.new("RGB", (900, 420), "#1a1b26")
 d = ImageDraw.Draw(img)
 for tam, x, y in ((300, 30, 20), (64, 620, 60), (22, 620, 200), (17, 700, 205)):

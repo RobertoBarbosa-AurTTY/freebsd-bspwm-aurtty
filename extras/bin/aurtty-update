@@ -1,8 +1,8 @@
 #!/bin/sh
-# freebsd-bspwm-aurtty: atualiza uma instalação existente / updates an existing install.
-# Baixa a versão nova do repositório (git pull) e roda install.sh --update,
-# que reaplica configs, temas, scripts e pacotes novos com as respostas salvas.
-# Uso / usage (como root / as root): aurtty-update
+# freebsd-bspwm-aurtty: updates an existing install.
+# Downloads the new version of the repository (git pull) and runs install.sh --update,
+# which reapplies configs, themes, scripts and new packages with the saved answers.
+# Usage (as root): aurtty-update
 set -eu
 CONF=/usr/local/etc/freebsd-bspwm-aurtty.conf
 

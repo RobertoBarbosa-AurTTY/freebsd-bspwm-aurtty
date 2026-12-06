@@ -1,7 +1,7 @@
 #!/bin/sh
-# systemctl mínimo para os scripts do tema (PowerMenu, atalhos do sxhkd):
-# desligar, reiniciar e suspender pelo ConsoleKit2 via D-Bus. O usuário pode
-# porque o instalador libera org.freedesktop.consolekit.system.* para
+# Minimal systemctl for the theme scripts (PowerMenu, sxhkd shortcuts):
+# power off, reboot and suspend through ConsoleKit2 over D-Bus. The user is allowed
+# because the installer grants org.freedesktop.consolekit.system.* to
 # wheel/operator (polkit, 50-aurtty-energia.rules).
 ck() {
   dbus-send --system --print-reply --dest=org.freedesktop.ConsoleKit \
@@ -13,6 +13,6 @@ case ${1:-} in
   suspend) ck Suspend ;;
   hibernate) ck Hibernate ;;
   *)
-    echo "systemctl: '${1:-}' não existe no FreeBSD (use service e sysrc)" >&2
+    echo "systemctl: '${1:-}' does not exist on FreeBSD (use service and sysrc)" >&2
     exit 1 ;;
 esac

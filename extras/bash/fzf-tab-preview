@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Pré-visualização do fzf-tab (TAB): pastas com eza, textos com bat, binários com file
-# (no estilo do fzf-tab do zsh)
-p="${1//\\/}"                       # tira escapes do bash (ex: "Minha\ Pasta/")
+# fzf-tab (TAB) preview: folders with eza, text with bat, binaries with file
+# (in the style of zsh's fzf-tab)
+p="${1//\\/}"                       # strip bash escapes (e.g. "My\ Folder/")
 [[ $p == "~"* ]] && p="$HOME${p:1}"
 
 if [[ -d $p ]]; then

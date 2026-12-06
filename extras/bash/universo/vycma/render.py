@@ -2,15 +2,15 @@
 """
 VY Canis Majoris, procedural.
 
-Hipergigante vermelha, uma das maiores estrelas conhecidas (cerca de 1.400 vezes o
-raio do Sol). A superfície é feita de células de convecção enormes que fervem, com
-o centro mais claro e a borda escurecida. Ela perde massa sem parar: em volta, uma
-nuvem de poeira avermelhada com nós soltos, mais de um lado só. A superfície
-ferve em loop e as estrelas de fundo piscam.
+Red hypergiant, one of the largest known stars (about 1,400 times the
+Sun's radius). The surface is made of huge boiling convection cells, with
+a brighter center and a darkened limb. It loses mass nonstop: around it, a
+reddish dust cloud with loose knots, mostly on one side. The surface
+boils in a loop and the background stars twinkle.
 
-Uso: render.py [largura] [linhas] [fase 0..1] > quadro.ansi
-     render.py 56 16 --frames 48 frames/
-     render.py 56 16 0 --png previa.png
+Usage: render.py [width] [rows] [phase 0..1] > frame.ansi
+       render.py 56 16 --frames 48 frames/
+       render.py 56 16 0 --png preview.png
 """
 import math
 import os
@@ -19,7 +19,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from _comum import TAU, fbm, mix, run, smooth  # noqa: E402
 
-CX, CY, R = 0.62, 0.52, 0.34     # estrela à esquerda; a nuvem se estende para a direita
+CX, CY, R = 0.62, 0.52, 0.34     # star on the left; the cloud extends to the right
 SKY = [0.006, 0.003, 0.008]
 POEIRA = [0.70, 0.20, 0.08]
 QUENTE = [1.00, 0.52, 0.18]
@@ -31,13 +31,13 @@ def fundo(u, v):
     dx, dy = u - CX, v - CY
     d = math.hypot(dx, dy)
     luz = list(SKY)
-    # nuvem de poeira assimétrica (mais para a direita) com nós soltos
+    # asymmetric dust cloud (more to the right) with loose knots
     lado = smooth(-0.15, 0.35, dx)
     n = fbm(u * 4, v * 4, 61, 5)
     nuvem = math.exp(-max(0.0, d - R) / 0.30) * (0.25 + 0.75 * lado) * smooth(0.40, 0.85, n) * 0.30
     nos = smooth(0.80, 0.90, fbm(u * 14, v * 14, 83, 3)) * lado * math.exp(-max(0.0, d - R) / 0.35) * 0.6
     luz = [luz[i] + POEIRA[i] * (nuvem + nos) for i in range(3)]
-    # brilho em volta da estrela (atmosfera estendida)
+    # glow around the star (extended atmosphere)
     glow = math.exp(-max(0.0, d - R) / 0.045) * smooth(R * 0.97, R * 1.02, d)
     luz = [luz[i] + MORNO[i] * glow * 0.5 for i in range(3)]
     return luz
@@ -49,8 +49,8 @@ def dinamico(u, v, fase):
     if d > R * 1.02:
         return [0.0, 0.0, 0.0], 0.0
     alfa = smooth(R * 1.015, R * 0.985, d)
-    mu = math.sqrt(max(0.0, 1 - (d / R) ** 2))          # escurecimento de borda
-    # convecção fervendo em loop: o ruído anda num círculo, volta ao início no fim
+    mu = math.sqrt(max(0.0, 1 - (d / R) ** 2))          # limb darkening
+    # convection boiling in a loop: the noise moves in a circle, back to the start at the end
     ox, oy = 0.35 * math.cos(TAU * fase), 0.35 * math.sin(TAU * fase)
     c1 = fbm(u * 5.5 + ox, v * 5.5 + oy, 91, 4)
     c2 = fbm(u * 11 - oy, v * 11 + ox, 97, 3)

@@ -13,7 +13,7 @@ set -eu
 MANTER=5
 cor() { printf '\033[%sm%s\033[0m\n' "$1" "$2"; }
 
-# idioma: AURTTY_LANG, o da instalação (instalações antigas: pt) ou o do ambiente
+# language: AURTTY_LANG, the one chosen at install (older installs: pt) or the environment's
 CONF=/usr/local/etc/freebsd-bspwm-aurtty.conf
 IDIOMA=${AURTTY_LANG:-$(sed -n "s/^IDIOMA='\{0,1\}\([a-z]*\)'\{0,1\}$/\1/p" "$CONF" 2>/dev/null | head -n 1)}
 if [ -z "$IDIOMA" ]; then
@@ -66,7 +66,7 @@ if zfs_raiz; then
     be="antes-$(date +%Y%m%d-%H%M%S)"
     bectl create "$be"
     cor '1;32' "$(L "system snapshot created: $be  (to go back: atualizar --rollback)" "cópia do sistema criada: $be  (para voltar: atualizar --voltar)")"
-    # guarda só as $MANTER mais recentes
+    # keep only the $MANTER most recent
     n=$(copias | wc -l)
     if [ "$n" -gt "$MANTER" ]; then
         copias | head -n $((n - MANTER)) | while read -r velha; do
@@ -79,7 +79,7 @@ else
     case $r in [sSyY]*) ;; *) exit 0 ;; esac
 fi
 
-# sistema base: freebsd-update (instalação clássica) ou pkg (pkgbase)
+# base system: freebsd-update (classic install) or pkg (pkgbase)
 if pkg info -e FreeBSD-runtime 2>/dev/null; then
     cor '1;34' "$(L "base system via pkg (pkgbase): upgraded together with the packages" "sistema base via pkg (pkgbase): atualizado junto com os pacotes")"
 else

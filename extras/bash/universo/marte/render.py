@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """
-Marte e Fobos, procedural.
+Mars and Phobos, procedural.
 
-O planeta gira (uma volta por loop): solo cor de ferrugem com as manchas escuras de
-rocha (como Syrtis Major), a calota polar branca no norte e uma atmosfera fina
-rosada na borda. Fobos, a lua maior, pequena e irregular, dá duas voltas por loop
-bem perto do planeta, passando na frente e por trás. As estrelas de fundo piscam.
+The planet rotates (one turn per loop): rust-colored soil with dark patches of
+rock (like Syrtis Major), the white polar cap in the north and a thin pinkish
+atmosphere at the limb. Phobos, the larger moon, small and irregular, makes two turns per loop
+very close to the planet, passing in front and behind. The background stars twinkle.
 
-Uso: render.py [largura] [linhas] [fase 0..1] > quadro.ansi
-     render.py 56 16 --frames 48 frames/
-     render.py 56 16 0 --png previa.png
+Usage: render.py [width] [rows] [phase 0..1] > frame.ansi
+       render.py 56 16 --frames 48 frames/
+       render.py 56 16 0 --png preview.png
 """
 import math
 import os
@@ -19,18 +19,18 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from _comum import TAU, ceu, esfera, fbm, gira, luz, mix, ruido3, run, smooth  # noqa: E402
 
 CX, CY, R = 0.875, 0.50, 0.36
-INCL = math.radians(25)          # eixo inclinado: a calota norte aparece
+INCL = math.radians(25)          # tilted axis: the northern cap is visible
 FERRUGEM = [0.78, 0.28, 0.12]
 CLARO = [0.90, 0.48, 0.26]
 ESCURO = [0.30, 0.13, 0.08]
 GELO = [0.96, 0.95, 0.94]
 ATM = [1.00, 0.55, 0.45]
-ORB, TILT = 0.55, 0.22           # órbita de Fobos
+ORB, TILT = 0.55, 0.22           # Phobos's orbit
 
 
 def fundo(u, v):
     c = ceu(u, v, 8)
-    # atmosfera fina: brilho rosado logo fora da borda iluminada
+    # thin atmosphere: pinkish glow just outside the lit limb
     d = math.hypot(u - CX, v - CY)
     halo = math.exp(-max(0.0, d - R) / 0.018) * smooth(R * 0.99, R * 1.01, d)
     lado = max(0.0, -(u - CX) * 0.8 - (v - CY) * 0.4) / R
@@ -42,16 +42,16 @@ def planeta(u, v, fase):
     if not n:
         return None
     nx, ny, nz = gira(*n, TAU * fase, INCL)
-    lat = math.asin(max(-1.0, min(1.0, -ny)))     # norte para cima
+    lat = math.asin(max(-1.0, min(1.0, -ny)))     # north up
     solo = ruido3(nx * 3, ny * 3, nz * 3, 21, 5)
     det = ruido3(nx * 9, ny * 9, nz * 9, 33, 3)
     cor = mix(FERRUGEM, CLARO, smooth(0.45, 0.70, det))
     cor = mix(cor, ESCURO, smooth(0.47, 0.60, solo) * 0.9)
-    gelo = smooth(1.08, 1.20, lat + (det - 0.5) * 0.25)          # calota norte (~65°)
-    gelo = max(gelo, smooth(1.30, 1.40, -lat) * 0.8)             # sul, quase escondida
+    gelo = smooth(1.08, 1.20, lat + (det - 0.5) * 0.25)          # northern cap (~65°)
+    gelo = max(gelo, smooth(1.30, 1.40, -lat) * 0.8)             # south, almost hidden
     cor = mix(cor, GELO, gelo)
     b = luz(*n) * (0.55 + 0.45 * n[2] ** 0.3)
-    # borda iluminada levemente rosada (atmosfera)
+    # lit limb slightly pinkish (atmosphere)
     borda = (1 - n[2]) ** 4 * max(0.0, luz(*n) - 0.1)
     return [cor[i] * b * 0.95 + ATM[i] * borda * 0.4 for i in range(3)], 1.0
 
@@ -59,7 +59,7 @@ def planeta(u, v, fase):
 def fobos(u, v, fase):
     a = TAU * (2 * fase + 0.15)
     lx, ly, z = CX + ORB * math.cos(a), CY + TILT * ORB * math.sin(a), math.sin(a)
-    # batata irregular: elipse que gira com borda ruidosa
+    # irregular potato: a rotating ellipse with a noisy edge
     dx, dy = u - lx, v - ly
     rx, ry = dx * math.cos(a) + dy * math.sin(a), -dx * math.sin(a) + dy * math.cos(a)
     q = math.hypot(rx / 0.034, ry / 0.024) + (fbm(rx * 60, ry * 60, 41, 2) - 0.5) * 0.35

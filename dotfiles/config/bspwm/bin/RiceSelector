@@ -14,7 +14,7 @@
 bspwm_dir="$HOME/.config/bspwm"
 read -r current_rice < "$bspwm_dir"/.rice
 
-# List rices (rutas completas; sin forks de basename)
+# List rices (full paths; no basename forks)
 rices=$(find "$bspwm_dir/rices/" -mindepth 1 -maxdepth 1 -type d | sort)
 
 IFS='

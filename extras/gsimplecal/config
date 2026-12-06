@@ -1,5 +1,5 @@
-# freebsd-bspwm-aurtty: calendário aberto pelo relógio da polybar
-# (clique abre, clique de novo ou tirar o foco fecha)
+# freebsd-bspwm-aurtty: calendar opened by the polybar clock
+# (click opens it; clicking again or losing focus closes it)
 show_calendar = 1
 show_timezones = 0
 mark_today = 1

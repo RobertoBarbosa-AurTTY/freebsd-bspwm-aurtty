@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """
-Galaxia de Andromeda (M31) para o terminal, procedural.
+Andromeda Galaxy (M31) for the terminal, procedural.
 
-Disco espiral visto quase de lado (inclinado ~77 graus e girado na tela), nucleo
-dourado brilhante, aneis de poeira escura no lado mais proximo, bracos azulados com
-regioes de formacao estelar rosadas, e as satelites M32 (compacta) e M110 (alongada).
-Estrelas de primeiro plano como caracteres (· + ✦) que piscam.
+Spiral disk seen almost edge-on (tilted ~77 degrees and rotated on screen), bright
+golden core, dark dust rings on the near side, bluish arms with
+pinkish star-forming regions, and the satellites M32 (compact) and M110 (elongated).
+Foreground stars as twinkling characters (· + ✦).
 
-Saida: ANSI truecolor com "▀" (2 pixels por celula), mesmo formato dos pilares.
-Uso: render.py [largura] [linhas] [fase 0..1] > quadro.ansi
-     render.py 56 16 --frames 48 frames/          (gera o loop inteiro)
-     render.py [largura] [linhas] [fase] --png arquivo.png   (previa ampliada)
+Output: ANSI truecolor with "▀" (2 pixels per cell), same format as the pillars.
+Usage: render.py [width] [rows] [phase 0..1] > frame.ansi
+       render.py 56 16 --frames 48 frames/          (generates the whole loop)
+       render.py [width] [rows] [phase] --png file.png   (enlarged preview)
 """
 import math
 import random
@@ -23,11 +23,11 @@ ROWS = int(sys.argv[2]) if len(sys.argv) > 2 else 16
 PHASE = float(sys.argv[3]) if len(sys.argv) > 3 and not sys.argv[3].startswith("--") else 0.0
 PNG = sys.argv[5] if len(sys.argv) > 5 and sys.argv[4] == "--png" else None
 H = ROWS * 2
-SS = 3                      # superamostragem por eixo
+SS = 3                      # supersampling per axis
 TAU = 2 * math.pi
 
 
-# ---------- ruido (value noise + fbm), deterministico ----------
+# ---------- noise (value noise + fbm), deterministic ----------
 def _h(ix, iy, s):
     n = (ix * 374761393 + iy * 668265263 + s * 1442695041) & 0xFFFFFFFF
     n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
@@ -62,12 +62,12 @@ def smooth(e0, e1, x):
     return t * t * (3 - 2 * t)
 
 
-# ---------- cena ----------
-# coordenadas: u em [0, 1.75] (proporcao da tela), v em [0, 1] de cima para baixo
+# ---------- scene ----------
+# coordinates: u in [0, 1.75] (screen aspect ratio), v in [0, 1] top to bottom
 CX, CY = 0.875, 0.50
-ANG = math.radians(30)           # eixo maior inclinado (sobe para a direita)
+ANG = math.radians(30)           # tilted major axis (rises to the right)
 COS, SIN = math.cos(ANG), math.sin(ANG)
-INCL = 0.27                      # razao eixo menor / maior (disco quase de lado)
+INCL = 0.27                      # minor / major axis ratio (disk almost edge-on)
 
 SKY = [0.0, 0.0, 0.004]
 CORE = [1.00, 0.86, 0.60]
@@ -80,38 +80,38 @@ DUST = [0.10, 0.05, 0.03]
 
 def disk_coords(u, v, cx=CX, cy=CY, cs=COS, sn=SIN, incl=INCL):
     dx, dy = u - cx, v - cy
-    x = dx * cs - dy * sn          # ao longo do eixo maior
-    y = dx * sn + dy * cs          # ao longo do eixo menor (projetado)
+    x = dx * cs - dy * sn          # along the major axis
+    y = dx * sn + dy * cs          # along the minor axis (projected)
     return x, y, math.hypot(x, y / incl)
 
 
 def galaxy(u, v):
-    """Cor e brilho da galaxia (sem estrelas de primeiro plano)."""
+    """Galaxy color and brightness (no foreground stars)."""
     x, y, r = disk_coords(u, v)
     th = math.atan2(y / INCL, x)
     n = fbm(u * 7, v * 7, 11, 4)
-    # nucleo + bojo + disco exponencial
+    # core + bulge + exponential disk
     core = math.exp(-(r / 0.018) ** 1.2) * 2.2
     bulge = math.exp(-(r / 0.09)) * 1.1
     disk = math.exp(-r / 0.26) * 0.75 * (0.75 + 0.5 * n)
-    disk *= smooth(0.95, 0.70, r)                       # borda do disco se apaga
-    # bracos espirais (logaritmicos) vistos de lado: aneis um pouco deformados
+    disk *= smooth(0.95, 0.70, r)                       # disk edge fades out
+    # spiral arms (logarithmic) seen edge-on: slightly deformed rings
     arm = 0.5 + 0.5 * math.cos(2 * th - 9.0 * math.log(max(r, 0.02)) + n * 2.5)
     arm = arm ** 3 * smooth(0.12, 0.30, r) * smooth(0.95, 0.55, r)
     c = mix(DISK_IN, DISK_OUT, smooth(0.15, 0.55, r))
     light = [c[i] * (disk + arm * 0.45) for i in range(3)]
-    # regioes de formacao estelar rosadas nos bracos
+    # pinkish star-forming regions in the arms
     knots = smooth(0.72, 0.86, fbm(u * 22, v * 22, 77, 3)) * arm
     light = [light[i] + HII[i] * knots * 0.55 for i in range(3)]
     light = [light[i] + BULGE[i] * bulge + CORE[i] * core for i in range(3)]
-    # poeira: aneis escuros, mais fortes no lado proximo (y > 0) e fora do bojo
+    # dust: dark rings, stronger on the near side (y > 0) and outside the bulge
     lane = 0.0
     for rr, w in ((0.20, 0.035), (0.33, 0.04), (0.47, 0.05)):
         lane = max(lane, math.exp(-((r - rr + (n - 0.5) * 0.06) / w) ** 2))
     near = 0.35 + 0.65 * smooth(-0.01, 0.03, y)
     dust = lane * near * smooth(0.10, 0.20, r) * smooth(0.95, 0.6, r)
     light = mix(light, [DUST[i] * (disk + 0.1) for i in range(3)], dust * 0.85)
-    # satelites: M32 (compacta, perto do nucleo) e M110 (eliptica difusa, mais longe)
+    # satellites: M32 (compact, near the core) and M110 (diffuse elliptical, farther out)
     m32 = math.exp(-(((u - 0.74) ** 2 + (v - 0.80) ** 2) / 0.0010)) * 0.9
     _, _, r110 = disk_coords(u, v, 0.50, 0.15, math.cos(-0.6), math.sin(-0.6), 0.55)
     m110 = math.exp(-(r110 / 0.045) ** 1.3) * 0.45
@@ -125,13 +125,13 @@ def sample(u, v):
 
 
 def pillar_field(u, v):
-    """Usado pelo posicionamento das estrelas: evita o miolo brilhante da galaxia."""
+    """Used by star placement: avoids the galaxy's bright core."""
     return (1.0 if galaxy(u, v)[1] > 0.30 else 0.0,)
 
 
-# estrelas: desenhadas como caracteres (· + ✦) por cima da celula, nao como pixel quadrado
+# stars: drawn as characters (· + ✦) on top of the cell, not as a square pixel
 rng = random.Random(618)
-STARS = []          # (coluna, linha, brilho, fase, ciclos por loop, cor)
+STARS = []          # (column, row, brightness, phase, cycles per loop, color)
 _used = set()
 while len(STARS) < int(W * ROWS / 22):
     cx, cy = rng.randrange(W), rng.randrange(ROWS)
@@ -143,7 +143,7 @@ while len(STARS) < int(W * ROWS / 22):
 
 
 def render():
-    """Gas e pilares (sem estrelas): calculado uma vez so."""
+    """Gas and pillars (no stars): computed only once."""
     img = []
     for y in range(H):
         row = []
@@ -162,7 +162,7 @@ def render():
 
 
 def star_glyph(b):
-    """Brilho 0..1 -> caractere: some, ponto, cruz, estrela de 4 pontas."""
+    """Brightness 0..1 -> character: hidden, dot, cross, 4-pointed star."""
     if b < 0.18:
         return None
     if b < 0.45:
@@ -198,7 +198,7 @@ def write_png(path, pix, scale=8):
 def frame(pix, phase):
     stars = {}
     for cx, cy, b, ph, k, col in STARS:
-        tw = b * (0.5 + 0.5 * math.cos(TAU * (k * phase + ph))) ** 1.5    # pisca k vezes por loop
+        tw = b * (0.5 + 0.5 * math.cos(TAU * (k * phase + ph))) ** 1.5    # twinkles k times per loop
         g = star_glyph(tw)
         if g:
             stars[(cx, cy)] = (g, tw, col)
@@ -222,7 +222,7 @@ def frame(pix, phase):
 
 
 if __name__ == "__main__":
-    # render.py W ROWS --frames N pasta  -> gera N quadros em loop (gas calculado uma vez)
+    # render.py W ROWS --frames N folder  -> generates N looping frames (gas computed once)
     img = render()
     pix = [[tonemap(img[y][x]) for x in range(W)] for y in range(H)]
     if "--frames" in sys.argv:

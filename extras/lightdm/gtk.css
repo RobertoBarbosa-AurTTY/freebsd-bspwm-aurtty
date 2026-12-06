@@ -1,13 +1,13 @@
-/* Tema "AurTTY-Login" da tela de login (lightdm-gtk-greeter)
- * CSS completo, sem @import: o TokyoNight-zk só tem gtk-3.20/ e depende do
- * gtk.gresource dele, que o GTK só carrega quando ele é o tema ativo.
- * Paleta Tokyo Night: bg #1a1b26 · alt #222330 · fg #c0caf5 · azul #7aa2f7 · roxo #bb9af7 · vermelho #f7768e
+/* "AurTTY-Login" theme for the login screen (lightdm-gtk-greeter)
+ * Complete CSS, no @import: TokyoNight-zk only has gtk-3.20/ and depends on
+ * its gtk.gresource, which GTK only loads when it is the active theme.
+ * Tokyo Night palette: bg #1a1b26 · alt #222330 · fg #c0caf5 · blue #7aa2f7 · purple #bb9af7 · red #f7768e
  */
 * {
   font-family: "JetBrainsMono Nerd Font", monospace;
 }
 
-/* ---------- barra superior ---------- */
+/* ---------- top bar ---------- */
 #panel_window {
   background-color: rgba(26, 27, 38, 0.55);
   background-image: none;
@@ -34,7 +34,7 @@
 #host_menuitem  { color: #7aa2f7; }
 #power_menuitem:hover { color: #f7768e; background-color: rgba(247, 118, 142, 0.15); }
 
-/* menus suspensos (sessão, energia) */
+/* drop-down menus (session, power) */
 menu, .menu, .context-menu {
   background-color: #1a1b26;
   border: 1px solid #2f3349;
@@ -51,7 +51,7 @@ menu menuitem:hover {
   color: #1a1b26;
 }
 
-/* ---------- cartão de login ---------- */
+/* ---------- login card ---------- */
 #login_window,
 #power_window {
   background-color: rgba(22, 23, 33, 0.86);
@@ -71,7 +71,7 @@ menu menuitem:hover {
   padding: 6px 4px;
 }
 
-/* avatar: sem padding, para ficar centrado na altura dos campos */
+/* avatar: no padding, so it stays centered at the height of the fields */
 #user_image_border {
   background: transparent;
   border: none;
@@ -80,7 +80,7 @@ menu menuitem:hover {
 }
 #user_image { padding: 0; }
 
-/* usuário e senha */
+/* user and password */
 #login_window entry,
 #login_window combobox button,
 #user_combobox button {
@@ -102,7 +102,7 @@ menu menuitem:hover {
 #password_entry { caret-color: #7aa2f7; }
 #login_window entry image { color: #7aa2f7; }
 
-/* botões */
+/* buttons */
 #login_button,
 #power_ok_button {
   background-color: #7aa2f7;
@@ -138,7 +138,7 @@ menu menuitem:hover {
   border-color: #7aa2f7;
 }
 
-/* mensagens (senha errada etc.) */
+/* messages (wrong password etc.) */
 #greeter_infobar {
   background-color: rgba(247, 118, 142, 0.12);
   border: 1px solid rgba(247, 118, 142, 0.35);
@@ -146,7 +146,7 @@ menu menuitem:hover {
 }
 #message_label { color: #f7768e; font-weight: bold; }
 
-/* janela de desligar/reiniciar */
+/* power off/reboot window */
 #power_title { color: #c0caf5; font-size: 14pt; font-weight: bold; }
 #power_text  { color: #9aa5ce; }
 #power_icon  { color: #f7768e; }

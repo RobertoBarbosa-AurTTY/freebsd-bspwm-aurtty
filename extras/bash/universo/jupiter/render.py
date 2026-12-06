@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """
-Júpiter e as luas de Galileu, procedural.
+Jupiter and the Galilean moons, procedural.
 
-O planeta gira (uma volta por loop) com as faixas de nuvens bege e marrons, a
-turbulência entre elas e a Grande Mancha Vermelha. Em volta, Io (amarela), Europa
-(clara), Ganimedes (cinza) e Calisto (escura) orbitam no plano do equador e passam
-na frente e por trás do planeta. As estrelas de fundo piscam.
+The planet rotates (one turn per loop) with its beige and brown cloud bands, the
+turbulence between them and the Great Red Spot. Around it, Io (yellow), Europa
+(light), Ganymede (gray) and Callisto (dark) orbit in the equatorial plane and pass
+in front of and behind the planet. The background stars twinkle.
 
-Uso: render.py [largura] [linhas] [fase 0..1] > quadro.ansi
-     render.py 56 16 --frames 48 frames/
-     render.py 56 16 0 --png previa.png
+Usage: render.py [width] [rows] [phase 0..1] > frame.ansi
+       render.py 56 16 --frames 48 frames/
+       render.py 56 16 0 --png preview.png
 """
 import math
 import os
@@ -24,12 +24,12 @@ CLARO = [0.95, 0.86, 0.70]
 MEDIO = [0.80, 0.60, 0.40]
 ESCURO = [0.52, 0.32, 0.20]
 MANCHA = [0.85, 0.38, 0.22]
-# luas: raio da órbita, voltas por loop, fase, tamanho, cor
+# moons: orbit radius, turns per loop, phase, size, color
 LUAS = [(0.48, 4, 0.10, 0.022, [1.00, 0.88, 0.40]),     # Io
         (0.60, 2, 0.55, 0.020, [0.95, 0.92, 0.85]),     # Europa
-        (0.72, 1, 0.30, 0.028, [0.62, 0.58, 0.52]),     # Ganimedes
-        (0.84, 1, 0.80, 0.026, [0.42, 0.38, 0.34])]     # Calisto
-TILT = 0.10                      # órbitas vistas quase de lado
+        (0.72, 1, 0.30, 0.028, [0.62, 0.58, 0.52]),     # Ganymede
+        (0.84, 1, 0.80, 0.026, [0.42, 0.38, 0.34])]     # Callisto
+TILT = 0.10                      # orbits seen almost edge-on
 
 
 def fundo(u, v):
@@ -47,12 +47,12 @@ def planeta(u, v, fase):
     faixa = 0.5 + 0.5 * math.sin(lat * 11 + (turb - 0.5) * 2.2)
     cor = mix(ESCURO, MEDIO, smooth(0.15, 0.55, faixa))
     cor = mix(cor, CLARO, smooth(0.55, 0.95, faixa))
-    # Grande Mancha Vermelha (lat -22°)
+    # Great Red Spot (lat -22°)
     dl = math.remainder(lon - 1.0, TAU)
     gm = math.exp(-((dl / 0.32) ** 2 + ((lat + 0.38) / 0.10) ** 2))
     cor = mix(cor, MANCHA, smooth(0.25, 0.7, gm))
     cor = [c * (0.85 + 0.3 * fbm(lon * 3, lat * 20, 9, 3)) for c in cor]
-    b = luz(*n) * (0.35 + 0.65 * n[2] ** 0.25)      # borda um pouco mais escura
+    b = luz(*n) * (0.35 + 0.65 * n[2] ** 0.25)      # slightly darker limb
     return [cor[i] * b * 1.15 for i in range(3)], 1.0
 
 

@@ -1,14 +1,14 @@
 #!/bin/sh
-# freebsd-bspwm-aurtty: abre os monitores do sistema pelos cliques da barra.
-# Os apps gráficos e a janela de terminal (classe AurTTY-Panel) flutuam
-# centralizados pelo ExternalRules do bspwm.
-# Uso: aurtty-painel ram | processos | disco | pastas | <comando> [args...]
-#   ram       gnome-system-monitor na aba Recursos (gráficos de CPU, memória e rede)
-#   processos btop (processos por memória; k encerra o selecionado)
-#   disco     baobab (mapa gráfico do uso do disco)
-#   pastas    ncdu (pastas que mais ocupam em /; d apaga). Não usar gdu: o pacote
-#             conflita com o coreutils (/usr/local/bin/gdu) e o pkg remove o coreutils.
-# Se o app gráfico não estiver instalado, cai na versão de terminal.
+# freebsd-bspwm-aurtty: opens the system monitors from bar clicks.
+# The graphical apps and the terminal window (class AurTTY-Panel) float
+# centered via bspwm's ExternalRules.
+# Usage: aurtty-painel ram | processos | disco | pastas | <command> [args...]
+#   ram       gnome-system-monitor on the Resources tab (CPU, memory and network graphs)
+#   processos btop (processes by memory; k kills the selected one)
+#   disco     baobab (graphical map of disk usage)
+#   pastas    ncdu (largest folders under /; d deletes). Do not use gdu: the package
+#             conflicts with coreutils (/usr/local/bin/gdu) and pkg removes coreutils.
+# If the graphical app is not installed, falls back to the terminal version.
 tem() { command -v "$1" >/dev/null 2>&1; }
 case ${1:-} in
   ram)       tem gnome-system-monitor && exec gnome-system-monitor -r
@@ -17,8 +17,8 @@ case ${1:-} in
   disco)     tem baobab && exec baobab /
              set -- ncdu -x / ;;
   pastas)    set -- ncdu -x / ;;
-  "")        echo "uso: aurtty-painel ram | processos | disco | pastas | <comando>" >&2; exit 1 ;;
+  "")        echo "usage: aurtty-painel ram | processos | disco | pastas | <command>" >&2; exit 1 ;;
 esac
 
-# a janela fica aberta se o comando terminar com erro (para dar tempo de ler)
+# the window stays open if the command fails (to leave time to read)
 exec alacritty --class AurTTY-Panel -T "$*" -e sh -c '"$@" || { echo; printf "Press Enter to close"; read -r _; }' sh "$@"

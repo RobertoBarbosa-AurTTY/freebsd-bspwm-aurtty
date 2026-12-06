@@ -1,5 +1,5 @@
 #!/bin/sh
-# uptime do FreeBSD + "-p" do Linux ("up 2 hours, 5 minutes"), usado pelo PowerMenu
+# FreeBSD uptime + Linux "-p" ("up 2 hours, 5 minutes"), used by PowerMenu
 [ "${1:-}" = -p ] || exec /usr/bin/uptime "$@"
 boot=$(sysctl -n kern.boottime | sed 's/^{ sec = \([0-9]*\),.*/\1/')
 s=$(( $(date +%s) - boot ))

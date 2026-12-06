@@ -1,6 +1,6 @@
 #!/bin/sh
-# Polybar: velocidade de rede da interface padrão (substitui internal/network,
-# que o polybar do FreeBSD não tem). Mostra "Offline" sem rota padrão.
+# Polybar: network speed of the default interface (replaces internal/network,
+# which FreeBSD's polybar lacks). Shows "Offline" when there is no default route.
 iface=$(route -n get default 2>/dev/null | awk '/interface:/ {print $2}')
 [ -n "$iface" ] || { echo Offline; exit 0; }
 estado="${TMPDIR:-/tmp}/netstatus-$(id -u)"

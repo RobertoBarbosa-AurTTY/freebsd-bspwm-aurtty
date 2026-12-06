@@ -1,11 +1,11 @@
-"""Gera os wallpapers do freebsd-bspwm-aurtty em extras/walls/ (2560x1440, webp).
+"""Generates the freebsd-bspwm-aurtty wallpapers in extras/walls/ (2560x1440, webp).
 
-  aurtty-freebsd-dark.webp   logo do FreeBSD (glifo nf-linux-freebsd) em brasa
-  aurtty-pacbsd.webp         homenagem ao ArchBSD/PacBSD (glifo AurTTY Icons U+E001)
-  ../lightdm/avatar.png      avatar da tela de login (extras/arte/buraco-negro.webp)
+  aurtty-freebsd-dark.webp   FreeBSD logo (nf-linux-freebsd glyph) in embers
+  aurtty-pacbsd.webp         tribute to ArchBSD/PacBSD (AurTTY Icons glyph U+E001)
+  ../lightdm/avatar.png      login screen avatar (extras/arte/buraco-negro.webp)
 
-Requer: pip install pillow
-Uso: python tools/gerar-wallpapers.py <JetBrainsMonoNerdFontPropo-Regular.ttf> \
+Requires: pip install pillow
+Usage: python tools/gerar-wallpapers.py <JetBrainsMonoNerdFontPropo-Regular.ttf> \
         <JetBrainsMonoNerdFont-Bold.ttf> extras/fonts/AurTTYIcons.otf extras/walls
 """
 import math
@@ -27,7 +27,7 @@ AMARELO = (255, 201, 74)
 
 
 def fundo(cx, cy):
-    """Gradiente radial: brasa escura no centro, carvão nas bordas."""
+    """Radial gradient: dark embers in the center, charcoal at the edges."""
     img = Image.new("RGB", (W, H), CARVAO)
     px = img.load()
     rmax = math.hypot(W, H) * 0.55
@@ -40,7 +40,7 @@ def fundo(cx, cy):
 
 
 def brilho(img, desenhar, raio, intensidade=1.0):
-    """Desenha numa camada, borra e soma (glow)."""
+    """Draws on a layer, blurs it and adds it (glow)."""
     camada = Image.new("RGB", img.size, (0, 0, 0))
     desenhar(ImageDraw.Draw(camada))
     glow = camada.filter(ImageFilter.GaussianBlur(raio))
@@ -104,11 +104,11 @@ texto_centro(d, cx, int(H * 0.72), "freebsd", titulo, CINZA, espaco=22)
 texto_centro(d, cx, int(H * 0.72) + 96, "bspwm  ·  aurtty", sub, (150, 110, 95), espaco=6)
 salvar(img, "aurtty-freebsd-dark.webp")
 
-# ---------- 2) Homenagem ArchBSD / PacBSD ----------
+# ---------- 2) ArchBSD / PacBSD tribute ----------
 cx, cy = W // 2, int(H * 0.42)
 img = fundo(cx, cy)
 
-# trama discreta de triângulos ao fundo
+# subtle triangle pattern in the background
 trama = Image.new("RGB", (W, H), (0, 0, 0))
 dt = ImageDraw.Draw(trama)
 passo = 120
@@ -120,7 +120,7 @@ for j, y in enumerate(range(-passo, H + passo, passo)):
 img = ImageChops.add(img, trama)
 
 logo = ImageFont.truetype(AURTTY, 620)
-ARCHBSD = "\ue001"   # glifo do ArchBSD na AurTTY Icons
+ARCHBSD = "\ue001"   # ArchBSD glyph in AurTTY Icons
 img = brilho(img, lambda d: glifo_centro(d, cx, cy, ARCHBSD, logo, (150, 18, 8)), 90, 1.3)
 img = brilho(img, lambda d: glifo_centro(d, cx, cy, ARCHBSD, logo, (255, 70, 20)), 26, 0.7)
 img = fagulhas(img, 13, 260, (0, int(H * 0.3), W, H))
@@ -134,11 +134,11 @@ texto_centro(d, cx, int(H * 0.72) + 108, "em memória do ArchBSD", sub, (190, 14
 texto_centro(d, cx, int(H * 0.72) + 160, "pacman  +  kernel FreeBSD", mono, (120, 80, 68), espaco=3)
 salvar(img, "aurtty-pacbsd.webp")
 
-# ---------- 3) Avatar da tela de login (buraco negro) ----------
-# Sai em <SAIDA>/../lightdm/avatar.png (ex.: extras/lightdm/avatar.png): a arte
-# extras/arte/buraco-negro.webp recortada no anel azul, com o fundo transparente.
+# ---------- 3) Login screen avatar (black hole) ----------
+# Written to <SAIDA>/../lightdm/avatar.png (e.g. extras/lightdm/avatar.png): the art
+# extras/arte/buraco-negro.webp cropped at the blue ring, with a transparent background.
 arte = Image.open(os.path.join(os.path.dirname(os.path.abspath(SAIDA)), "arte", "buraco-negro.webp")).convert("RGBA")
-ACX, ACY, AR = 627, 613, 516              # centro e raio do anel azul na arte (1254x1254)
+ACX, ACY, AR = 627, 613, 516              # center and radius of the blue ring in the art (1254x1254)
 av = arte.crop((ACX - AR, ACY - AR, ACX + AR, ACY + AR)).resize((512, 512), Image.LANCZOS)
 mascara = Image.new("L", (512, 512), 0)
 ImageDraw.Draw(mascara).ellipse((2, 2, 509, 509), fill=255)
