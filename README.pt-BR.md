@@ -477,7 +477,7 @@ Este projeto é desenvolvido com ajuda do **Claude** (Anthropic): partes dos scr
 <summary><b>Diferenças em relação ao original (Arch)</b></summary>
 
 - Só o tema **Emilia** e a barra **bar07**.
-- Sem **eww** (não existe no FreeBSD): o widget de música abre o ncmpcpp e o relógio abre o gsimplecal.
+- Sem os widgets do **eww** por enquanto (o eww existe nos ports como `eww-x11`, mas este setup ainda não usa): o widget de música abre o ncmpcpp e o relógio abre o gsimplecal.
 - Sem os módulos de bateria e bluetooth (leem `/sys`). O módulo de atualizações conta o `pkg` no lugar do pacman/AUR.
 - O Mission Center só existe no Linux: o clique na RAM abre o gnome-system-monitor.
 - Logo do **FreeBSD** na área de trabalho ativa, no lugar do pacman. Buraco negro no ícone do launcher (`extras/fonts/AurTTYIcons.otf`).

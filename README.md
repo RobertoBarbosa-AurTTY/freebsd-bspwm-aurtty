@@ -482,7 +482,7 @@ This project is developed with help from **Claude** (Anthropic): parts of the sc
 <summary><b>Differences from the original (Arch)</b></summary>
 
 - Only the **Emilia** theme and the **bar07** bar.
-- No **eww** (not available on FreeBSD): the music widget opens ncmpcpp and the clock opens gsimplecal.
+- No **eww** widgets yet (eww is in ports as `eww-x11`, but this setup doesn't use it): the music widget opens ncmpcpp and the clock opens gsimplecal.
 - No battery or bluetooth modules (they read `/sys`). The updates module counts `pkg` upgrades instead of pacman/AUR.
 - Mission Center is Linux-only: the RAM click opens gnome-system-monitor.
 - **FreeBSD** logo on the active workspace instead of pacman. Black hole on the launcher icon (`extras/fonts/AurTTYIcons.otf`).

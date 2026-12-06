@@ -24,7 +24,8 @@ U="$TMP"
 rm -rf "$DEST"
 mkdir -p "$DEST/config" "$DEST/home" "$DEST/fonts"
 
-# --- bspwm: só Emilia, só a bar07, sem eww e sem wallpapers animados ---
+# --- bspwm: só Emilia, só a bar07, sem eww (existe nos ports como eww-x11,
+# mas os widgets ainda não foram adaptados) e sem wallpapers animados ---
 cp -a "$U/config/bspwm" "$DEST/config/bspwm"
 B="$DEST/config/bspwm"
 rm -rf "$B/eww"
@@ -48,7 +49,7 @@ echo alacritty > "$B/config/.term"
 # upstream e já vêm adaptados ao FreeBSD; os ajustes abaixo continuam valendo.
 cp -R "$RAIZ/extras/bspwm/." "$B/"
 
-# bspwmrc: shims GNU/Linux no PATH, sem eww/lxpolkit, com pulseaudio
+# bspwmrc: shims GNU/Linux no PATH, sem eww (não usado por enquanto)/lxpolkit, com pulseaudio
 awk '
   /^export PATH=/ { print "export PATH=\"$HOME/.config/bspwm/freebsd-bin:$HOME/.config/bspwm/bin:$PATH\""; next }
   /eww/ || /lxpolkit/ { next }

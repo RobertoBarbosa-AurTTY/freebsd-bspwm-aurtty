@@ -99,11 +99,11 @@ case "$1" in
 		eww -c "$WIDGET_DIR" open --toggle launchermenu
 		;;
 	--player)
-		# FreeBSD: no eww, the music widget opens ncmpcpp instead
+		# FreeBSD: eww widgets not used yet (eww-x11 is in ports), the music widget opens ncmpcpp instead
 		Term --music
 		;;
 	--calendar)
-		# FreeBSD: no eww, the calendar is gsimplecal (click again closes it)
+		# FreeBSD: eww widgets not used yet, the calendar is gsimplecal (click again closes it)
 		pkill -x gsimplecal || gsimplecal &
 		;;
 	*)
