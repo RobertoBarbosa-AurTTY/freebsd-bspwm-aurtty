@@ -32,6 +32,7 @@
 - **Upgrades you can undo.** `atualizar` creates a ZFS boot environment before every upgrade. If something breaks, `atualizar --voltar` rolls it back.
 - **Reproducible.** Everything that doesn't come from `pkg` has a pinned version and SHA-256. The script logs the whole install and backs up your old configs.
 - **A polished terminal.** bash + oh-my-bash + ble.sh + fzf-tab, with an animated cosmic figure in every new terminal.
+- **A complete bar.** Music controls (MPD), a pending-updates counter, a power menu with a shutdown timer, graphical RAM and disk monitors, a Plank dock and particle effects when windows open and close.
 
 ### Who it's for
 
@@ -146,10 +147,13 @@ Manual steps: `cd <clone dir> && git pull && sh install.sh --atualizar`. Help: `
 | Login | LightDM with the custom `AurTTY-Login` theme |
 | Terminal | alacritty + bash, oh-my-bash, ble.sh, fzf-tab, eza, zoxide, fzf |
 | Editor | Neovim + AstroNvim |
-| Apps | Firefox (dark theme, no sponsored content), Thunar, gsimplecal |
+| Apps | Firefox (dark theme, no sponsored content), Thunar, gsimplecal, Plank dock |
+| Music | MPD (`musicpd`), `mpc`, ncmpcpp |
+| Monitors | gnome-system-monitor, baobab, btop, htop, ncdu |
 | Audio | pulseaudio, pavucontrol, pamixer, playerctl |
 | Utilities | feh, maim, xclip, xdotool, jq, ImageMagick7, i3lock-color |
-| Look and feel | TokyoNight-zk GTK theme, TokyoNight-SE icons, Qogirr-Dark cursor, JetBrainsMono Nerd Font |
+| Look and feel | TokyoNight-zk GTK theme, TokyoNight-SE icons, Qogirr-Dark cursor, JetBrainsMono Nerd Font, Material Symbols |
+| Effects | CloseFX (windows assemble from particles and dissolve when closed), MoveResize |
 
 **Development and networking tools** (optional, on by default):
 
@@ -171,7 +175,8 @@ Manual steps: `cd <clone dir> && git pull && sh install.sh --atualizar`. Help: `
 | Shortcut | Action | | Shortcut | Action |
 |---|---|---|---|---|
 | `super + Return` | terminal | | `super + 1..9` | go to workspace |
-| `super + space` | launcher (rofi) | | `super + ctrl + 1..9` | send window to workspace |
+| `super + space` | launcher (rofi, Apps / Games tabs) | | `super + ctrl + 1..9` | send window to workspace |
+| `super + shift + space` | launcher with everything | | | |
 | `super + b` | Firefox | | `super + shift + t / a / f` | tiled / floating / fullscreen |
 | `super + f` | Thunar | | `super + alt + arrows` | move focus |
 | `super + e` | editor | | `alt + Tab` | switch window |
@@ -186,17 +191,24 @@ Bar modules open tools in a floating window:
 
 | Click on | Opens | For |
 |---|---|---|
-| RAM | `btop` | processes and CPU/RAM graphs (`k` kills) |
-| Disk | Netdata in the browser | disk usage, read/write and latency, with history |
+| RAM | gnome-system-monitor | CPU, memory and network graphs (*Resources* tab) |
+| RAM (right click) | `btop` | processes by memory (`k` kills) |
+| Disk | baobab | graphical map of what fills the disk |
 | Disk (right click) | `ncdu` | largest folders under `/` (`d` deletes) |
-| Clock | `gsimplecal` | calendar |
+| 🎵 | ncmpcpp | music player (MPD) |
+| ⏮ ⏯ ⏭ | — | previous / play-pause / next song |
+| Updates | terminal | lists pending `pkg` upgrades and offers to run `atualizar` |
+| Clock | `gsimplecal` | calendar (click again to close) |
+| ⏻ | power menu | lock, suspend, log out, reboot, power off and **timer** |
 
 The network module shows the speed of the default interface, refreshed every 3 s.
 
 <details>
-<summary><b>Notes on Netdata and ncdu</b></summary>
+<summary><b>Notes on the bar</b></summary>
 
-- Netdata runs as a service, listens only on `127.0.0.1:19999` and uses 70 to 200 MB of RAM. If it's stopped, the click opens `ncdu` instead. To remove it: `sysrc -x netdata_enable; service netdata stop; pkg delete netdata`.
+- **Music:** put songs in `~/Music`. MPD runs per user (`~/.config/mpd/mpd.conf`) and `MusicSync` queues every song, including new ones (it asks MPD to rescan every minute, since FreeBSD has no inotify). Audio goes to OSS (`/dev/dsp`): FreeBSD's `musicpd` package is built without PulseAudio.
+- **Updates:** root refreshes the `pkg` catalogue at boot and every 6 hours (`/usr/local/etc/cron.d/freebsd-bspwm-aurtty`); the bar counts what `pkg version -R` reports as newer, every hour. On pkgbase installs that includes the base system.
+- **Timer:** schedules the shutdown with `shutdown -p +<minutes>` (15 min to 3 h, or a custom time like `45` or `23:30`) and can cancel it. The installer adds the user to the `operator` group, which is allowed to run `shutdown`.
 - The project uses `ncdu` rather than `gdu`: the `gdu` package conflicts with `coreutils` (both install `/usr/local/bin/gdu`). `pkg` removes `coreutils` to install it, which breaks the shims.
 
 </details>
@@ -326,6 +338,7 @@ Several of them depend on the **`coreutils`** package (`gdate`, `gnustat`, `gshu
 | `pidof` | procps | built on `pgrep -x` |
 | `ip route show default` | iproute2 | `route -n get default` |
 | `NetStatus` | polybar's `internal/network` | `netstat -I` on the default interface |
+| `polybar-msg` | polybar IPC socket | falls back to polybar's FIFO queue when the socket is missing |
 | `FsUsage` | polybar's `internal/fs` | `df -h` |
 
 </details>
@@ -343,6 +356,7 @@ Everything that comes from outside FreeBSD has a version and SHA-256 at the top 
 | ble.sh | `v0.4.0-devel3` + SHA-256 |
 | fzf-tab-completion | commit `7014e0a` + SHA-256 |
 | AstroNvim template | commit `49a7161` + SHA-256 |
+| Material Symbols Rounded | commit `10ecc14` + SHA-256 |
 | GTK theme, icons and cursor | gh0stzk packages + SHA-256 |
 
 `pkg` packages come from the official repository and are not pinned by the project.
@@ -361,6 +375,8 @@ freebsd-bspwm-aurtty/
 │   ├── home/             .gtkrc-2.0, .icons
 │   └── fonts/
 ├── extras/               the project's own pieces
+│   ├── bspwm/            AurTTY desktop customizations, copied over the upstream files
+│   ├── music/            mpd.conf and ncmpcpp config
 │   ├── bash/             bashrc, fzf-tab-preview, universo/
 │   ├── bin/              atualizar, devdb, aurtty-update, aurtty-painel
 │   ├── installer/        bsddialog theme
@@ -383,6 +399,8 @@ First step: `grep -i erro /var/log/freebsd-bspwm-aurtty.log` (the log is in Port
 |---|---|
 | Packages failed at the end | Check the log and install them with `pkg install` |
 | Video driver didn't load | Reboot; check `kldstat` and `sysrc -n kld_list` |
+| No music / `No Music` on the bar | `pgrep -x musicpd`; log at `~/.config/mpd/log`. Songs go in `~/Music` |
+| Timer says it couldn't schedule | The user must be in `operator`: `id`; fix with `pw groupmod operator -m <user>` and log in again |
 | Bar shows `gdate: not found`, or the wallpaper picker has no thumbnails | `coreutils` is gone (usually because of `gdu`): `pkg install -y coreutils` |
 | Rectangles behind icons, no terminal transparency | picom isn't running: check `pgrep picom` and `~/.xsession-errors`. If `picom.conf` got corrupted, copy it again from `dotfiles/config/bspwm/config/picom/` |
 | Odd colors or transparency in a VM | Expected without a GPU: make sure picom is on `xrender` |
@@ -402,7 +420,7 @@ Issues and PRs are welcome, in English or Portuguese. Before sending one:
 
 1. Test on a clean FreeBSD 14/15 VM (QEMU is enough).
 2. Keep `install.sh` in POSIX `sh`, no bashisms.
-3. **Don't edit `dotfiles/` by hand.** Change `tools/sincronizar-upstream.sh` and regenerate.
+3. **Don't edit `dotfiles/` by hand.** Change `extras/bspwm/` or `tools/sincronizar-upstream.sh` and regenerate.
 4. Don't include secrets, passwords or keys.
 5. Say in the PR what you tested and what the log showed.
 
@@ -419,10 +437,11 @@ The project has no automated tests. Verification relies on the installer log, th
 <summary><b>Differences from the original (Arch)</b></summary>
 
 - Only the **Emilia** theme and the **bar07** bar.
-- No **eww** (not available on FreeBSD): the profile and player widgets don't open.
-- No battery or bluetooth modules (they read `/sys`), no updates module (pacman) and no music module (no mpd).
+- No **eww** (not available on FreeBSD): the music widget opens ncmpcpp and the clock opens gsimplecal.
+- No battery or bluetooth modules (they read `/sys`). The updates module counts `pkg` upgrades instead of pacman/AUR.
+- Mission Center is Linux-only: the RAM click opens gnome-system-monitor.
 - **FreeBSD** logo on the active workspace instead of pacman. Black hole on the launcher icon (`extras/fonts/AurTTYIcons.otf`).
-- Custom wallpapers, optional fire palette and a 24-hour clock with calendar.
+- Custom wallpapers and an optional fire palette.
 - Shims in `freebsd-bin/` for the GNU/Linux tools.
 - Databases in jails (`devdb`) instead of Docker, and rollback with boot environments (`atualizar`).
 - Session in English (`LANG=en_US.UTF-8`). rofi menu without GTK demos, xterm and utilities.
@@ -436,7 +455,7 @@ The project has no automated tests. Verification relies on the installer log, th
 - Visuals (Emilia's bspwm, polybar, rofi, dunst, picom, scripts, GTK themes, icons, cursor and wallpapers): **[gh0stzk's dotfiles](https://github.com/gh0stzk/dotfiles)**, GPL-3.0. The files live in `dotfiles/` with their original headers.
 - Black hole icon: original artwork, GPL-3.0. The avatar art (`extras/arte/`) was provided by the maintainer.
 - ArchBSD/PacBSD tribute glyph: a reworking of the `arch` glyph from Material Design Icons (Apache-2.0).
-- Fonts: JetBrainsMono Nerd Font, FontAwesome and Material Design Icons.
+- Fonts: JetBrainsMono Nerd Font, FontAwesome, Material Design Icons and Material Symbols (Google, Apache-2.0).
 - oh-my-bash, ble.sh, fzf-tab-completion and AstroNvim belong to their respective authors.
 
 A derivative work under the same **GPL-3.0** license (see [`LICENSE`](LICENSE)), maintained by AurTTY. Provided **without warranty**.

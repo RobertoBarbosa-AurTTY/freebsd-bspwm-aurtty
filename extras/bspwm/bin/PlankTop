@@ -1,0 +1,32 @@
+#!/bin/sh
+# Keep Plank above managed windows and keep it alive.
+# Plank is unmanaged, so bspwm never applies a layer to it and every window
+# bspwm restacks ends up on top of the dock; raise it again on every stacking change.
+
+# Single instance (bspwmrc reloads would start duplicates)
+# (FreeBSD has no flock(1): a pid file does the job)
+pidfile="${XDG_RUNTIME_DIR:-/tmp}/planktop-$(id -u).pid"
+if [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile")" 2>/dev/null; then exit 0; fi
+echo $$ > "$pidfile"
+
+raise() {
+	# Restart the dock if it crashed
+	if ! pidof -q plank; then
+		plank >/dev/null 2>&1 </dev/null &
+		sleep 1
+	fi
+	for w in $(xdo id -N Plank 2>/dev/null); do
+		xdo raise "$w" 2>/dev/null
+	done
+}
+
+# Survive bspwm restarts: when the subscription drops, reconnect.
+# Exit only when the X session is gone (logout).
+while xdo id -n root >/dev/null 2>&1; do
+	if pidof -q bspwm; then
+		raise
+		bspc subscribe node_stack node_focus node_add node_state node_flag desktop_focus 2>/dev/null |
+			while read -r _; do raise; done
+	fi
+	sleep 1
+done

@@ -1,0 +1,25 @@
+#!/bin/sh
+# polybar-msg: no FreeBSD o polybar 3.7 nem sempre cria o socket de IPC
+# ($XDG_RUNTIME_DIR/polybar/ipc.<pid>.sock), e aí o polybar-msg responde
+# "No active ipc channels". Este shim tenta o polybar-msg de verdade e, se
+# falhar, manda a mesma mensagem pela fila antiga do polybar
+# (/tmp/polybar_mqueue.<pid>), que continua funcionando.
+# Formas aceitas: action <módulo> hook <n> | action "#<módulo>.hook.<n>" | cmd <comando>
+/usr/local/bin/polybar-msg "$@" 2>/dev/null && exit 0
+case ${1:-} in
+  action)
+    if [ $# -ge 4 ]; then mod=$2 n=$4
+    else a=${2#\#}; mod=${a%%.*}; n=${a##*.}
+    fi
+    case $n in *[!0-9]*|"") exit 1 ;; esac
+    msg="hook:module/$mod$((n + 1))" ;;   # a fila conta os hooks a partir de 1
+  cmd) msg="cmd:$2" ;;
+  *) exit 1 ;;
+esac
+rc=1
+for q in /tmp/polybar_mqueue.*; do
+  [ -p "$q" ] && [ -O "$q" ] || continue
+  # timeout: uma fila de um polybar que morreu travaria a escrita para sempre
+  timeout 1 sh -c 'printf "%s\n" "$1" > "$2"' sh "$msg" "$q" && rc=0
+done
+exit $rc

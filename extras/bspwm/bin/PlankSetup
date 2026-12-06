@@ -1,0 +1,46 @@
+#!/bin/sh
+# PlankSetup - one-time Plank dock setup (freebsd-bspwm-aurtty).
+# Applies the AurTTY dock settings (bottom, auto-hide when a window overlaps,
+# zoom, Transparent theme) and the default launchers on the first login.
+# Plank keeps its settings in dconf, which only exists inside the session,
+# so this runs from bspwmrc instead of the installer.
+# Run again with: PlankSetup --force
+
+marker="$HOME/.config/plank/.aurtty-setup-done"
+[ "${1:-}" = --force ] || [ ! -f "$marker" ] || exit 0
+command -v plank >/dev/null 2>&1 || exit 0
+
+schema=net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/
+set_key() { gsettings set "$schema" "$1" "$2" 2>/dev/null; }
+
+set_key alignment "'center'"
+set_key position "'bottom'"
+set_key hide-mode "'window-dodge'"
+set_key hide-delay 300
+set_key unhide-delay 0
+set_key icon-size 48
+set_key zoom-enabled true
+set_key zoom-percent 140
+set_key theme "'Transparent'"
+set_key show-dock-item false
+set_key tooltips-enabled true
+set_key auto-pinning true
+
+# launchers: terminal, browser, files, editor (only the ones installed)
+launchers="$HOME/.config/plank/dock1/launchers"
+mkdir -p "$launchers"
+# drop the defaults Plank pinned on its own first start (xterm, ...)
+rm -f "$launchers"/*.dockitem
+items=""
+for app in Alacritty firefox thunar nvim; do
+	desktop=""
+	for d in "$HOME/.local/share/applications" /usr/local/share/applications; do
+		[ -f "$d/$app.desktop" ] && { desktop="$d/$app.desktop"; break; }
+	done
+	[ -n "$desktop" ] || continue
+	printf '[PlankDockItemPreferences]\nLauncher=file://%s\n' "$desktop" > "$launchers/$app.dockitem"
+	items="$items${items:+, }'$app.dockitem'"
+done
+[ -n "$items" ] && set_key dock-items "[$items]"
+
+mkdir -p "${marker%/*}" && touch "$marker"

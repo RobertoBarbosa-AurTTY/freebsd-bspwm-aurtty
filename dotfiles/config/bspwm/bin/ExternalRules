@@ -25,7 +25,23 @@ result() {
     [ "$state" ] || echo "$1"
 }
 
+# Chromium-based Picture-in-Picture / mini-player windows (role "pop-up").
+# Their title is the video title, so match on the window role instead.
 case "$class" in
+    Google-chrome|Chromium|Brave-browser|Vivaldi-stable)
+        role=$(xprop -id "$wid" WM_WINDOW_ROLE 2>/dev/null | sed -n 's/.*= "\(.*\)"/\1/p')
+        if [ "$role" = "pop-up" ]; then
+            result "state=floating sticky=on layer=above rectangle=500x290+1400+770"
+            exit 0
+        fi
+        ;;
+esac
+
+case "$class" in
+    # bar panels (aurtty-painel): system monitor and disk usage float centered
+    Gnome-system-monitor|gnome-system-monitor|org.gnome.SystemMonitor|Baobab|baobab|org.gnome.baobab)
+        result "state=floating center=on rectangle=1280x760+0+0"
+        ;;
     FloaTerm)
 	result "state=floating center=on rectangle=696x399+0+0"
         ;;

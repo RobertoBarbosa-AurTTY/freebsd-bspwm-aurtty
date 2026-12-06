@@ -79,6 +79,7 @@ case $MY_TERM in
 	    "--nvim") alacritty -e nvim ;;
 	    "--music") alacritty --class FloaTerm,MusicTerm -e ncmpcpp ;;
 	    "--fetch") alacritty --class FloaTerm,FetchTerm -e ~/.local/bin/sysfetch ;;
+	    "--htop") alacritty -e htop ;;
 	esac
 	;;
     "st")
@@ -90,6 +91,7 @@ case $MY_TERM in
 	    "--nvim") st -e nvim ;;
 	    "--music") st -n MusicTerm -c FloaTerm -e ncmpcpp ;;
 	    "--fetch") st -n FetchTerm -c FloaTerm -e ~/.local/bin/sysfetch ;;
+	    "--htop") st -e htop ;;
 	esac
 	;;
     "kitty")
@@ -101,6 +103,7 @@ case $MY_TERM in
 	    "--nvim") kitty -e nvim ;;
 	    "--music") kitty --name=MusicTerm --class=FloaTerm -e ncmpcpp ;;
 	    "--fetch") kitty --name=FetchTerm --class=FloaTerm -e ~/.local/bin/sysfetch ;;
+	    "--htop") kitty -e htop ;;
 	esac
 	;;
     "ghostty")
@@ -112,6 +115,7 @@ case $MY_TERM in
 	    "--nvim") ghostty -e nvim ;;
 	    "--music") ghostty --x11-instance-name=MusicTerm --title=MusicTerm -e ncmpcpp ;;
 	    "--fetch") ghostty --x11-instance-name=FetchTerm --title=FetchTerm -e ~/.local/bin/sysfetch ;;
+	    "--htop") ghostty -e htop ;;
 	esac
 	;;
 esac

@@ -1,19 +1,23 @@
 #!/bin/sh
-# freebsd-bspwm-aurtty: abre ferramentas do sistema numa janela flutuante
-# (classe AurTTY-Panel, centralizada pelo ExternalRules do bspwm).
-# Uso: aurtty-painel ram | disco | pastas | <comando> [args...]
-#   ram    btop (processos por memória; k encerra o selecionado)
-#   disco  Netdata no navegador (gráficos de uso, leitura/escrita e latência);
-#          se o serviço estiver parado, abre o ncdu
-#   pastas ncdu (pastas que mais ocupam em /; d apaga). Não usar gdu: o pacote
-#          conflita com o coreutils (/usr/local/bin/gdu) e o pkg remove o coreutils.
-NETDATA=http://127.0.0.1:19999
+# freebsd-bspwm-aurtty: abre os monitores do sistema pelos cliques da barra.
+# Os apps gráficos e a janela de terminal (classe AurTTY-Panel) flutuam
+# centralizados pelo ExternalRules do bspwm.
+# Uso: aurtty-painel ram | processos | disco | pastas | <comando> [args...]
+#   ram       gnome-system-monitor na aba Recursos (gráficos de CPU, memória e rede)
+#   processos btop (processos por memória; k encerra o selecionado)
+#   disco     baobab (mapa gráfico do uso do disco)
+#   pastas    ncdu (pastas que mais ocupam em /; d apaga). Não usar gdu: o pacote
+#             conflita com o coreutils (/usr/local/bin/gdu) e o pkg remove o coreutils.
+# Se o app gráfico não estiver instalado, cai na versão de terminal.
+tem() { command -v "$1" >/dev/null 2>&1; }
 case ${1:-} in
-  ram)   set -- btop ;;
-  disco) fetch -q -T 2 -o /dev/null "$NETDATA/api/v1/info" 2>/dev/null && exec firefox --new-window "$NETDATA/"
-         set -- ncdu -x / ;;
-  pastas) set -- ncdu -x / ;;
-  "")    echo "uso: aurtty-painel ram | disco | pastas | <comando>" >&2; exit 1 ;;
+  ram)       tem gnome-system-monitor && exec gnome-system-monitor -r
+             set -- btop ;;
+  processos) set -- btop ;;
+  disco)     tem baobab && exec baobab /
+             set -- ncdu -x / ;;
+  pastas)    set -- ncdu -x / ;;
+  "")        echo "uso: aurtty-painel ram | processos | disco | pastas | <comando>" >&2; exit 1 ;;
 esac
 
 # a janela fica aberta se o comando terminar com erro (para dar tempo de ler)

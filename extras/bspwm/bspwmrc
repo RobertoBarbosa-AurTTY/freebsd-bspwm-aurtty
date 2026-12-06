@@ -1,0 +1,121 @@
+#!/bin/sh
+# =============================================================
+#  ██████╗ ███████╗██████╗ ██╗    ██╗███╗   ███╗██████╗  ██████╗
+#  ██╔══██╗██╔════╝██╔══██╗██║    ██║████╗ ████║██╔══██╗██╔════╝
+#  ██████╔╝███████╗██████╔╝██║ █╗ ██║██╔████╔██║██████╔╝██║
+#  ██╔══██╗╚════██║██╔═══╝ ██║███╗██║██║╚██╔╝██║██╔══██╗██║
+#  ██████╔╝███████║██║     ╚███╔███╔╝██║ ╚═╝ ██║██║  ██║╚██████╗
+#  ╚═════╝ ╚══════╝╚═╝      ╚══╝╚══╝ ╚═╝     ╚═╝╚═╝  ╚═╝ ╚═════╝
+# Author:  gh0stzk
+# Repo:    https://github.com/gh0stzk/dotfiles
+# Date:    24.04.2025 20:37:31
+# Copyright (C) 2021-2026 gh0stzk <z0mbi3.zk@protonmail.com>
+# =============================================================
+
+# Set environment variables
+export PATH="$HOME/.config/bspwm/bin:$PATH"
+
+# GTK4/libadwaita apps (system monitor, baobab) ignore the GTK3 theme and, without
+# xdg-desktop-portal, the color-scheme setting too: this makes them dark
+export ADW_DEBUG_COLOR_SCHEME=prefer-dark
+export XDG_CURRENT_DESKTOP='bspwm'
+## Fix java applications
+export _JAVA_AWT_WM_NONREPARENTING=1
+
+#  ╦ ╦╔═╗╦═╗╦╔═╔═╗╔═╗╔═╗╔═╗╔═╗╔═╗
+#  ║║║║ ║╠╦╝╠╩╗╚═╗╠═╝╠═╣║  ║╣ ╚═╗
+#  ╚╩╝╚═╝╩╚═╩ ╩╚═╝╩  ╩ ╩╚═╝╚═╝╚═╝
+
+bspc config remove_disabled_monitors false
+bspc config remove_unplugged_monitors false
+bspc config merge_overlapping_monitors true
+MonitorSetup
+
+#  ╔╗ ╔═╗╔═╗╦ ╦╔╦╗  ╔═╗╔═╗╔╗╔╔═╗╦╔═╗
+#  ╠╩╗╚═╗╠═╝║║║║║║  ║  ║ ║║║║╠╣ ║║ ╦
+#  ╚═╝╚═╝╩  ╚╩╝╩ ╩  ╚═╝╚═╝╝╚╝╚  ╩╚═╝
+
+bspc config external_rules_command "${HOME}"/.config/bspwm/bin/ExternalRules
+
+bspc config window_gap                5
+bspc config split_ratio               0.51
+bspc config single_monocle            true
+
+bspc config automatic_scheme          longest_side
+bspc config initial_polarity          second_child
+bspc config removal_adjustment        true
+
+bspc config focus_follows_pointer     true
+bspc config pointer_follows_focus     false
+bspc config pointer_follows_monitor   true
+bspc config pointer_motion_interval   7
+bspc config pointer_modifier          mod4
+bspc config pointer_action1           move
+bspc config pointer_action2           resize_side
+bspc config pointer_action3           resize_corner
+
+#  ╔═╗╦ ╦╔╦╗╔═╗╔═╗╔╦╗╔═╗╦═╗╔╦╗
+#  ╠═╣║ ║ ║ ║ ║╚═╗ ║ ╠═╣╠╦╝ ║
+#  ╩ ╩╚═╝ ╩ ╚═╝╚═╝ ╩ ╩ ╩╩╚═ ╩
+
+run() {
+  if ! pidof -q "$1"; then
+    "$@" &
+  fi
+}
+
+# Set system vars for polybar
+"$HOME"/.config/bspwm/bin/SetSysVars
+
+# Launch sxhkd daemon
+run sxhkd -c "${HOME}"/.config/bspwm/config/sxhkdrc
+
+# Music daemon (MPD); on FreeBSD the binary is "musicpd" and it runs per user
+# (before the bar, so the polybar MPD module connects on the first try)
+pgrep -u "$(id -u)" -x musicpd >/dev/null || musicpd "$HOME/.config/mpd/mpd.conf" >/dev/null 2>&1
+
+# Load current theme
+"${HOME}"/.config/bspwm/bin/Theme.sh
+
+# Launch picom
+run picom --config "${HOME}"/.config/bspwm/config/picom/picom.conf
+
+# Launch xsettingsd
+run xsettingsd --config="${HOME}"/.config/bspwm/config/xsettingsd >/dev/null 2>&1
+
+# Launch eww daemon
+pidof -q eww || { eww -c "${HOME}"/.config/bspwm/eww daemon & }
+
+# Launch clipboard daemon
+run clipcatd
+
+# Launch Plank dock (bottom, auto-hides when a window overlaps)
+bspc rule -a Plank manage=off border=off layer=above focus=off
+# First login: apply the dock settings (theme, zoom, auto-hide) and launchers
+"${HOME}"/.config/bspwm/bin/PlankSetup
+run plank
+# Plank is unmanaged, so bspwm's layer rule doesn't apply; keep raising it above windows
+run "${HOME}"/.config/bspwm/bin/PlankTop
+
+# Launch polkit
+run lxpolkit
+
+# Let client-side decorated windows (e.g. Chrome PiP) move/resize themselves
+run "${HOME}"/.config/bspwm/bin/MoveResize
+
+# Queue every song in the MPD music folder, including new ones
+run "${HOME}"/.config/bspwm/bin/MusicSync
+
+# Particle/teleport effects when windows open and close (needs picom)
+run "${HOME}"/.config/bspwm/bin/CloseFX --open random
+
+# Polybar updates module: recount pending pkg upgrades now and every hour
+run "${HOME}"/.config/bspwm/bin/Updates --daemon
+
+# The event to make Layouts work with polybar
+bspc subscribe desktop_focus monitor_focus | while read -r _; do
+    polybar-msg action "#layout.hook.0" >/dev/null 2>&1
+done &
+
+# Start one time message
+[ ! -f "$HOME/.config/bspwm/config/.first_run_done" ] && eww -c ${HOME}/.config/bspwm/eww open --toggle welcome && touch "$HOME/.config/bspwm/config/.first_run_done"

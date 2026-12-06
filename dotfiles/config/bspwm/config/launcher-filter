@@ -1,0 +1,13 @@
+# Filter for the launcher's "Apps" mode (RofiApps)
+#   -file.desktop  -> hide from Apps mode
+#   +file.desktop  -> always show in Apps mode
+# Find the names in /usr/local/share/applications and ~/.local/share/applications
+-jgmenu.desktop
+-thunar-bulk-rename.desktop
+-thunar-settings.desktop
+-xterm.desktop
+-uxterm.desktop
+-yad-icon-browser.desktop
+-gsimplecal.desktop
+-xfce4-about.desktop
+-net.launchpad.plank.desktop

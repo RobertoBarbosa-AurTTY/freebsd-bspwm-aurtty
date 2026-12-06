@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+#
+# MusicSync - Keep the MPD queue in sync with the music library.
+#
+# Every song in MPD's music_directory is added to the queue, and songs
+# dropped into the folder later are appended as soon as MPD indexes them
+# (auto_update). Songs deleted from the folder leave the queue on their own.
+
+export LC_ALL=C
+
+# single instance (bspwmrc runs on every reload)
+# (FreeBSD has no flock(1): a pid file does the job)
+pidfile="${XDG_RUNTIME_DIR:-/tmp}/MusicSync-$(id -u).pid"
+if [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile")" 2>/dev/null; then exit 0; fi
+echo $$ > "$pidfile"
+
+sync_queue() {
+    comm -13 <(mpc -f '%file%' playlist | sort -u) <(mpc listall | sort -u) |
+        while IFS= read -r song; do
+            mpc -q add "$song"
+        done
+}
+
+# FreeBSD: MPD has no inotify there, so auto_update is off. Ask for a rescan
+# every minute instead (MPD only rereads folders whose mtime changed); the
+# database event below then queues the new songs.
+( while :; do mpc -q update 2>/dev/null; sleep 60; done ) &
+
+while :; do
+    # wait for mpd
+    until mpc -q status >/dev/null 2>&1; do sleep 2; done
+    sync_queue
+    # one line per database change; exits if mpd stops
+    mpc idleloop database 2>/dev/null | while read -r _; do
+        sync_queue
+    done
+    sleep 2
+done

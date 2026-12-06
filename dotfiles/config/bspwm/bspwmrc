@@ -14,6 +14,10 @@
 
 # Set environment variables
 export PATH="$HOME/.config/bspwm/freebsd-bin:$HOME/.config/bspwm/bin:$PATH"
+
+# GTK4/libadwaita apps (system monitor, baobab) ignore the GTK3 theme and, without
+# xdg-desktop-portal, the color-scheme setting too: this makes them dark
+export ADW_DEBUG_COLOR_SCHEME=prefer-dark
 export XDG_CURRENT_DESKTOP='bspwm'
 ## Fix java applications
 export _JAVA_AWT_WM_NONREPARENTING=1
@@ -22,8 +26,8 @@ export _JAVA_AWT_WM_NONREPARENTING=1
 #  ║║║║ ║╠╦╝╠╩╗╚═╗╠═╝╠═╣║  ║╣ ╚═╗
 #  ╚╩╝╚═╝╩╚═╩ ╩╚═╝╩  ╩ ╩╚═╝╚═╝╚═╝
 
-bspc config remove_disabled_monitors true
-bspc config remove_unplugged_monitors true
+bspc config remove_disabled_monitors false
+bspc config remove_unplugged_monitors false
 bspc config merge_overlapping_monitors true
 MonitorSetup
 
@@ -66,6 +70,10 @@ run() {
 # Launch sxhkd daemon
 run sxhkd -c "${HOME}"/.config/bspwm/config/sxhkdrc
 
+# Music daemon (MPD); on FreeBSD the binary is "musicpd" and it runs per user
+# (before the bar, so the polybar MPD module connects on the first try)
+pgrep -u "$(id -u)" -x musicpd >/dev/null || musicpd "$HOME/.config/mpd/mpd.conf" >/dev/null 2>&1
+
 # Start pulseaudio (before polybar, for the volume module)
 pulseaudio --check 2>/dev/null || pulseaudio --start --exit-idle-time=-1
 
@@ -82,7 +90,27 @@ run xsettingsd --config="${HOME}"/.config/bspwm/config/xsettingsd >/dev/null 2>&
 # Launch clipboard daemon
 run clipcatd
 
+# Launch Plank dock (bottom, auto-hides when a window overlaps)
+bspc rule -a Plank manage=off border=off layer=above focus=off
+# First login: apply the dock settings (theme, zoom, auto-hide) and launchers
+"${HOME}"/.config/bspwm/bin/PlankSetup
+run plank
+# Plank is unmanaged, so bspwm's layer rule doesn't apply; keep raising it above windows
+run "${HOME}"/.config/bspwm/bin/PlankTop
+
 # Launch polkit
+
+# Let client-side decorated windows (e.g. Chrome PiP) move/resize themselves
+run "${HOME}"/.config/bspwm/bin/MoveResize
+
+# Queue every song in the MPD music folder, including new ones
+run "${HOME}"/.config/bspwm/bin/MusicSync
+
+# Particle/teleport effects when windows open and close (needs picom)
+run "${HOME}"/.config/bspwm/bin/CloseFX --open random
+
+# Polybar updates module: recount pending pkg upgrades now and every hour
+run "${HOME}"/.config/bspwm/bin/Updates --daemon
 
 # The event to make Layouts work with polybar
 bspc subscribe desktop_focus monitor_focus | while read -r _; do

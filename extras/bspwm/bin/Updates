@@ -1,0 +1,128 @@
+#!/bin/sh
+# =============================================================
+# Author: gh0stzk (FreeBSD port: freebsd-bspwm-aurtty)
+# Repo:   https://github.com/gh0stzk/dotfiles
+#
+# Updates - Count pending FreeBSD package upgrades (pkg, including the
+#           base system on pkgbase installs) and sync the polybar module.
+#
+#   --get-updates     recount and refresh the polybar module
+#   --print-updates   list the upgrades and offer to install them with
+#                     'atualizar' (ZFS boot environment first, so it can be undone)
+#   --daemon          recount now and every hour (started by bspwmrc)
+#
+# The package catalogue is refreshed as root by cron
+# (/usr/local/etc/cron.d/freebsd-bspwm-aurtty); this script only reads it,
+# so it works as a normal user and offline.
+#
+# Copyright (C) 2021-2026 gh0stzk <z0mbi3.zk@protonmail.com>
+# Licensed under GPL-3.0 license
+# =============================================================
+
+UPDATE_FILE="${XDG_CACHE_HOME:-$HOME/.cache}/Updates.txt"
+INTERVAL=3600
+
+# Sends the signal to the polybar module to update the data.
+sync_bars() {
+    pgrep -x polybar >/dev/null && polybar-msg action updates hook 0 >/dev/null 2>&1
+}
+
+# Single source of truth for counting
+get_updates() {
+    # "pkg version -R" compares installed packages with the local copy of the
+    # remote catalogue ('<' = a newer version exists)
+    out=$(pkg version -qRl '<' 2>/dev/null) || return 1
+    pending=$(printf '%s\n' "$out" | awk 'NF {print $1}')
+    total=0
+    [ -n "$pending" ] && total=$(printf '%s\n' "$pending" | wc -l | tr -d ' ')
+    return 0
+}
+
+# Persist the last successful result (count) and sync bars
+persist_results() {
+    mkdir -p "${UPDATE_FILE%/*}"
+    printf '%s\n' "$total" > "$UPDATE_FILE"
+    sync_bars
+}
+
+# Main verification function
+check_updates() {
+    # If get_updates fails (no catalogue yet), keep the last cached
+    get_updates && persist_results
+}
+
+list_updates() {
+    if get_updates; then
+        persist_results
+        offline=0
+    else
+        total=$(cat "$UPDATE_FILE" 2>/dev/null)
+        offline=1
+    fi
+
+    total=${total:-0}
+
+    if [ "$total" -gt 0 ]; then
+        printf "\033[1m\033[33mThere are %s updates available:\033[0m\n" "$total"
+
+        if [ "$offline" -eq 1 ]; then
+            printf "\n\033[1m\033[31mPackage catalogue not available yet.\033[0m\n"
+        else
+            printf "\n\033[1m\033[34mPackage updates:\033[0m\n"
+            # "name-1.0" -> "name  1.0  new"
+            for p in $pending; do
+                name=${p%-*}
+                new=$(pkg rquery '%v' "$name" 2>/dev/null | head -1)
+                printf '%s \033[2m%s\033[0m \033[32;1m\033[0m %s\n' "$name" "${p##*-}" "$new"
+            done
+        fi
+    else
+        if [ "$offline" -eq 1 ]; then
+            printf "\033[1m\033[31mPackage catalogue not available yet.\033[0m\n"
+        else
+            printf "\033[1m\033[32mYour system is already updated!\033[0m\n"
+        fi
+    fi
+}
+
+# Execute it accordingly
+case "$1" in
+    --sync-polybar)
+        sync_bars ;;
+    --get-updates)
+        check_updates ;;
+    --daemon)
+        # single instance (bspwmrc runs on every reload)
+        pidfile="${XDG_RUNTIME_DIR:-/tmp}/Updates-$(id -u).pid"
+        if [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile")" 2>/dev/null; then exit 0; fi
+        echo $$ > "$pidfile"
+        while :; do
+            check_updates
+            sleep "$INTERVAL"
+        done ;;
+    --print-updates)
+        list_updates
+        if [ "$offline" -eq 0 ] && [ "$total" -gt 0 ]; then
+            printf '\n\033[1mUpdate now? [y/N] \033[0m'
+            read -r answer </dev/tty 2>/dev/null
+            case "$answer" in
+                [yY]*)
+                    # atualizar asks for the root password and takes a ZFS
+                    # boot environment first ('atualizar --voltar' undoes it)
+                    atualizar
+                    check_updates
+                    printf '\n\033[2mPress Enter to close...\033[0m\n'
+                    read -r _ </dev/tty 2>/dev/null ;;
+            esac
+        else
+            printf '\n\033[2mPress Enter to close...\033[0m\n'
+            read -r _ </dev/tty 2>/dev/null
+        fi ;;
+    *)
+        printf '%s [OPTIONS]\n' "${0##*/}"
+        printf '%s\n' "  --sync-polybar      Sync data & polybar module"
+        printf '%s\n' "  --get-updates       Check for updates"
+        printf '%s\n' "  --print-updates     Print and install available updates"
+        printf '%s\n' "  --daemon            Check now and every hour"
+        ;;
+esac

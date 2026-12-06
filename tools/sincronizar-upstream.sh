@@ -2,6 +2,7 @@
 # Monta a pasta dotfiles/ a partir dos dotfiles do gh0stzk (GPL-3.0),
 # apenas com o tema Emilia, já adaptada para FreeBSD.
 # Uso (na máquina do mantenedor): tools/sincronizar-upstream.sh [commit]
+#   UPSTREAM_LOCAL=~/dotfiles tools/sincronizar-upstream.sh   (busca de um clone local)
 set -euo pipefail
 
 UPSTREAM=https://github.com/gh0stzk/dotfiles
@@ -14,7 +15,8 @@ trap 'rm -rf "$TMP"' EXIT
 
 echo ">> baixando $UPSTREAM @ $COMMIT"
 git -C "$TMP" init -q
-git -C "$TMP" remote add origin "$UPSTREAM"
+# UPSTREAM_LOCAL=<clone local do gh0stzk/dotfiles> evita baixar tudo de novo
+git -C "$TMP" remote add origin "${UPSTREAM_LOCAL:-$UPSTREAM}"
 git -C "$TMP" fetch -q --depth 1 origin "$COMMIT"
 git -C "$TMP" checkout -q FETCH_HEAD
 U="$TMP"
@@ -40,6 +42,12 @@ rm -f "$B"/config/modules/*.disabled
 echo emilia > "$B/.rice"
 echo alacritty > "$B/config/.term"
 
+# Personalizações do desktop AurTTY (o mesmo ambiente do Arch do mantenedor):
+# PowerMenu com ícones e timer, launcher com abas, Updates, música (MPD),
+# Plank, CloseFX/MoveResize, etc. Os arquivos de extras/bspwm/ substituem os do
+# upstream e já vêm adaptados ao FreeBSD; os ajustes abaixo continuam valendo.
+cp -R "$RAIZ/extras/bspwm/." "$B/"
+
 # bspwmrc: shims GNU/Linux no PATH, sem eww/lxpolkit, com pulseaudio
 awk '
   /^export PATH=/ { print "export PATH=\"$HOME/.config/bspwm/freebsd-bin:$HOME/.config/bspwm/bin:$PATH\""; next }
@@ -50,12 +58,21 @@ awk '
 ' "$B/bspwmrc" > "$B/bspwmrc.new" && mv "$B/bspwmrc.new" "$B/bspwmrc"
 chmod +x "$B/bspwmrc"
 
-# bar07: tira módulos sem suporte no FreeBSD (bateria/bluetooth via sysfs, updates do pacman, player do eww)
-# e os de música (mpd/mpd_control): o mpd não é instalado e a barra mostrava "No Music" o tempo todo
-sed -i 's/^modules-right = .*/modules-right = bi network bd sep bi pulseaudio bd sep bi date bd sep tray sep power/' \
+# bar07: mesma disposição do desktop AurTTY no Arch (player e controles do MPD
+# à esquerda, updates à direita). Bateria e bluetooth saem: leem /sys, que o FreeBSD não tem.
+sed -i 's/^modules-left = .*/modules-left = launcher dots bi cpu_bar bd sep bi memory_bar bd sep bi filesystem bd sep mplayer sep bi mpd_control bd sep layout sep colorpicker/' \
   "$B/bars/bar07/config.ini"
-sed -i 's/^\(modules-left = .*\)bi mpd_control bd sep /\1/' "$B/bars/bar07/config.ini"
-grep -q mpd_control "$B/bars/bar07/config.ini" && { echo "bar07: mpd_control continua na barra" >&2; exit 1; }
+sed -i 's/^modules-right = .*/modules-right = bi network bd sep bi pulseaudio bd sep bi updates bd sep bi date bd sep tray sep power/' \
+  "$B/bars/bar07/config.ini"
+grep -q 'mplayer sep bi mpd_control' "$B/bars/bar07/config.ini" && grep -q 'bi updates bd' "$B/bars/bar07/config.ini" ||
+  { echo "bar07: disposição dos módulos não aplicada" >&2; exit 1; }
+# larguras fixas: os números não fazem a barra "pular" quando mudam
+awk '
+  /^\[module\// { sec = $0 }
+  sec == "[module/cpu_bar]" && /^label = / { print "label = \"%percentage:3%%\""; next }
+  sec == "[module/memory_bar]" && /^label = / { print "label = \"%used:9%\""; next }
+  { print }
+' "$B/bars/bar07/modules.ini" > "$B/bars/bar07/modules.ini.new" && mv "$B/bars/bar07/modules.ini.new" "$B/bars/bar07/modules.ini"
 
 # bar07: internal/fs e internal/network não funcionam no FreeBSD -> custom/script
 # (mantém os ícones e cores originais, só troca a fonte dos dados)
@@ -64,24 +81,24 @@ awk '
   sec == "[module/filesystem]" {
     if ($0 ~ /^type =/)              { print "type = custom/script"; print "exec = FsUsage /"; next }
     if ($0 ~ /^(mount-0|fixed-values|format-unmounted|label-unmounted)/) next
-    sub(/^format-mounted/, "format"); sub(/<label-mounted>/, "<label>"); sub(/^label-mounted =.*/, "label = %output%"); sub(/^label-mounted/, "label")
+    sub(/^format-mounted/, "format"); sub(/<label-mounted>/, "<label>"); sub(/^label-mounted =.*/, "label = %output:9%"); sub(/^label-mounted/, "label")
   }
   sec == "[module/network]" {
     if ($0 ~ /^type =/)              { print "type = custom/script"; print "exec = NetStatus"; next }
     if ($0 ~ /^(interface|accumulate-stats|unknown-as-up|speed-unit|format-disconnected|label-disconnected)/) next
     if ($0 ~ /^interval/)            { print "interval = 3"; next }
-    sub(/^format-connected/, "format"); sub(/<label-connected>/, "<label>"); sub(/%netspeed%/, "%output%"); sub(/^label-connected/, "label")
+    sub(/^format-connected/, "format"); sub(/<label-connected>/, "<label>"); sub(/%netspeed%/, "%output:7%"); sub(/^label-connected/, "label")
   }
   { print }
 ' "$B/bars/bar07/modules.ini" > "$B/bars/bar07/modules.ini.new" && mv "$B/bars/bar07/modules.ini.new" "$B/bars/bar07/modules.ini"
 
-# cliques na barra: RAM abre o btop; disco abre o Netdata (A1) e o ncdu (A3)
-# (aurtty-painel, instalado pelo install.sh)
+# cliques na barra (aurtty-painel, instalado pelo install.sh):
+# RAM abre o gnome-system-monitor (A1) e o btop (A3); disco abre o baobab (A1) e o ncdu (A3)
 awk '
   function clicavel(cmd) { sub(/= "/, "= \"%{A1:" cmd ":}"); sub(/"$/, "%{A}\"") }
   /^\[module\// { sec = $0 }
-  sec == "[module/memory_bar]" && /^format-prefix = "/ { clicavel("aurtty-painel ram") }
-  sec == "[module/memory_bar]" && /^format = <label>/ { print "format = %{A1:aurtty-painel ram:}<label>%{A}"; next }
+  sec == "[module/memory_bar]" && /^format-prefix = "/ { sub(/= "/, "= \"%{A1:aurtty-painel ram:}%{A3:aurtty-painel processos:}"); sub(/"$/, "%{A}%{A}\"") }
+  sec == "[module/memory_bar]" && /^format = <label>/ { print "format = %{A1:aurtty-painel ram:}%{A3:aurtty-painel processos:}<label>%{A}%{A}"; next }
   sec == "[module/filesystem]" && /^format-prefix = "/ { sub(/= "/, "= \"%{A1:aurtty-painel disco:}%{A3:aurtty-painel pastas:}"); sub(/"$/, "%{A}%{A}\"") }
   sec == "[module/filesystem]" && /^format = <label>/ { print "format = %{A1:aurtty-painel disco:}%{A3:aurtty-painel pastas:}<label>%{A}%{A}"; next }
   { print }
@@ -89,14 +106,16 @@ awk '
 for m in "aurtty-painel ram" "aurtty-painel disco"; do
   grep -q "A1:$m:" "$B/bars/bar07/modules.ini" || { echo "bar07: clique '$m' não aplicado" >&2; exit 1; }
 done
-grep -q "A3:aurtty-painel pastas:" "$B/bars/bar07/modules.ini" || { echo "bar07: clique direito do disco não aplicado" >&2; exit 1; }
+for m in "aurtty-painel pastas" "aurtty-painel processos"; do
+  grep -q "A3:$m:" "$B/bars/bar07/modules.ini" || { echo "bar07: clique direito '$m' não aplicado" >&2; exit 1; }
+done
 
-# relógio em 24h; clique abre o calendário (gsimplecal, abre na posição do mouse)
+# relógio: clique abre/fecha o calendário (OpenApps --calendar -> gsimplecal,
+# no lugar do widget do eww); sem a data alternativa, como no desktop AurTTY
 awk '
   /^\[module\// { sec = $0 }
-  sec == "[module/date]" && /^time = / { print "time = %H:%M"; next }
   sec == "[module/date]" && /^date-alt = / { next }
-  sec == "[module/date]" && /^format = / { print "format = %{A1:gsimplecal:}<label>%{A}"; next }
+  sec == "[module/date]" && /^format = / { print "format = %{A1:OpenApps --calendar:}<label>%{A}"; next }
   { print }
 ' "$B/bars/bar07/modules.ini" > "$B/bars/bar07/modules.ini.new" && mv "$B/bars/bar07/modules.ini.new" "$B/bars/bar07/modules.ini"
 

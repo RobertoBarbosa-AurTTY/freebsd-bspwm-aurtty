@@ -44,6 +44,9 @@ NERDFONT_URL=https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/Je
 NERDFONT_SHA=ef552a3e638f25125c6ad4c51176a6adcdce295ab1d2ffacf0db060caf8c1582
 OMB_URL=https://codeload.github.com/ohmybash/oh-my-bash/tar.gz/abf846186ab0a8a41ec5888e827ece6277dfe446
 OMB_SHA=aedeaafe48c9da52a2c8e338842cd7f2f784f81442aca53bb59dad3b2af34c97
+# Material Symbols Rounded (Google, Apache-2.0): ícones do PowerMenu
+MSYMBOLS_URL='https://raw.githubusercontent.com/google/material-design-icons/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7/variablefont/MaterialSymbolsRounded%5BFILL%2CGRAD%2Copsz%2Cwght%5D.ttf'
+MSYMBOLS_SHA=7e74e36533ccee12c2b81e75bfcf3ccf123d3bb7e7e46d65d94445f23db0c97c
 BLE_URL=https://github.com/akinomyoga/ble.sh/releases/download/v0.4.0-devel3/ble-0.4.0-devel3.tar.xz
 BLE_SHA=c8612ee612bc6b10dbfd6e85c6cbdfd7caf152a12d1f9de22ea0a9d735b3080c
 FZFTAB_URL=https://codeload.github.com/lincheney/fzf-tab-completion/tar.gz/7014e0a7cd68fe3530e2f58c45740d17e98f05b8
@@ -57,7 +60,7 @@ xdo xdotool jq ImageMagick7 maim xclip pamixer playerctl pavucontrol pulseaudio
 i3lock-color webp webp-pixbuf-loader bash gsed coreutils git curl dbus jetbrains-mono noto-basic
 papirus-icon-theme eza zoxide fzf bat gawk gnugrep fastfetch python3
 firefox thunar thunar-archive-plugin gsimplecal xdg-user-dirs neovim ripgrep fd-find
-btop ncdu netdata"
+btop htop ncdu gnome-system-monitor baobab musicpd musicpc ncmpcpp plank libnotify"
 
 # ferramentas de desenvolvimento backend (opcional). Os py3xx-* entram depois,
 # com a versão do python padrão do repositório. Sem Docker no FreeBSD.
@@ -567,13 +570,16 @@ info "xorg.conf.d: teclado=$TECLADO"
 # ---------- usuário ----------
 titulo "Usuário $USUARIO"
 if [ $CRIAR_USUARIO -eq 1 ]; then
-  printf '%s\n' "$SENHA" | pw useradd "$USUARIO" -m -G wheel,video -s /bin/sh -c "$USUARIO" -h 0
+  printf '%s\n' "$SENHA" | pw useradd "$USUARIO" -m -G wheel,video,operator -s /bin/sh -c "$USUARIO" -h 0
   unset SENHA SENHA2
   info "usuário criado"
 else
   pw groupmod video -m "$USUARIO"
   pw groupmod wheel -m "$USUARIO"
 fi
+# operator: o timer do PowerMenu agenda o desligamento com shutdown(8), que é
+# setuid root e só pode ser executado pelo grupo operator
+pw groupmod operator -m "$USUARIO"
 CASA=$(pw usershow "$USUARIO" | cut -d: -f9)
 GRUPO=$(id -gn "$USUARIO")
 
@@ -598,8 +604,9 @@ mkdir -p "$FONTES"
 cp "$DOT"/fonts/* "$FONTES/"
 baixar_verificado "$NERDFONT_URL" "$NERDFONT_SHA" "$TMP/JetBrainsMono.tar.xz"
 tar -xf "$TMP/JetBrainsMono.tar.xz" -C "$FONTES" '*.ttf'
+baixar_verificado "$MSYMBOLS_URL" "$MSYMBOLS_SHA" "$FONTES/MaterialSymbolsRounded.ttf" "Material Symbols Rounded"
 fc-cache -f >/dev/null 2>&1
-info "JetBrainsMono Nerd Font, FontAwesome, Material Design Icons, MesloLGS NF"
+info "JetBrainsMono Nerd Font, FontAwesome, Material Design Icons, Material Symbols, MesloLGS NF"
 
 # ---------- dotfiles ----------
 etapa "Dotfiles e AstroNvim"
@@ -640,6 +647,24 @@ proc_sorting = "memory"
 proc_tree = False
 EOF2
 fi
+
+# efeitos ao abrir/fechar janelas (CloseFX) e mover/redimensionar janelas com
+# decoração própria (MoveResize): C + Xlib, compilados com o cc do sistema base
+for prog in CloseFX MoveResize; do
+  libs="-lX11"; [ "$prog" = CloseFX ] && libs="-lX11 -lXext -lXfixes -lm"
+  if cc -O2 -I/usr/local/include -L/usr/local/lib -o "$CASA/.config/bspwm/bin/$prog" \
+      "$CASA/.config/bspwm/src/$prog.c" $libs >>"$LOG" 2>&1; then
+    info "$prog compilado"
+  else
+    info "AVISO: $prog não compilou (veja o log); o desktop funciona sem ele"
+  fi
+done
+
+# música: MPD por usuário (músicas em ~/Music), ncmpcpp e a fila automática (MusicSync)
+mkdir -p "$CASA/.config/mpd/playlists" "$CASA/.config/ncmpcpp" "$CASA/Music"
+[ -e "$CASA/.config/mpd/mpd.conf" ] || install -m 644 "$RAIZ/extras/music/mpd.conf" "$CASA/.config/mpd/mpd.conf"
+install -m 644 "$RAIZ/extras/music/ncmpcpp.conf" "$CASA/.config/ncmpcpp/config"
+chown -R "$USUARIO:$GRUPO" "$CASA/.config/mpd" "$CASA/.config/ncmpcpp" "$CASA/Music"
 
 # calendário do relógio da barra (gsimplecal)
 mkdir -p "$CASA/.config/gsimplecal"
@@ -845,12 +870,25 @@ install -m 755 "$RAIZ/extras/bin/atualizar" /usr/local/bin/atualizar
 # aurtty-update: git pull do repositório + install.sh --atualizar
 install -m 755 "$RAIZ/extras/bin/aurtty-update" /usr/local/bin/aurtty-update
 info "aurtty-update: traz a versão nova do repositório e reaplica as configs"
-# painéis da barra: RAM (btop) e disco (Netdata; clique direito: ncdu, pois o gdu conflita com o coreutils)
+# painéis da barra: RAM (gnome-system-monitor; clique direito: btop) e
+# disco (baobab; clique direito: ncdu, pois o gdu conflita com o coreutils)
 install -m 755 "$RAIZ/extras/bin/aurtty-painel" /usr/local/bin/aurtty-painel
-# Netdata: o pacote já escuta só em 127.0.0.1:19999 e vem sem telemetria (.opt-out-from-anonymous-statistics)
-if pkg info -e netdata; then
-  sysrc -q netdata_enable=YES >/dev/null
-  service netdata status >/dev/null 2>&1 || service netdata start >>"$LOG" 2>&1 || true
+
+# módulo de updates da barra: o root atualiza o catálogo do pkg no boot e a
+# cada 6 horas; o script Updates (usuário) só lê o catálogo e conta
+mkdir -p /usr/local/etc/cron.d
+cat > /usr/local/etc/cron.d/freebsd-bspwm-aurtty <<'EOF2'
+# freebsd-bspwm-aurtty: catálogo do pkg em dia para o módulo de updates da barra
+@reboot		root	sleep 90; pkg update -q >/dev/null 2>&1
+0	*/6	*	*	*	root	pkg update -q >/dev/null 2>&1
+EOF2
+
+# versões anteriores abriam o Netdata no clique do disco: desliga e remove o serviço
+if [ "$(sysrc -n netdata_enable 2>/dev/null)" = YES ]; then
+  service netdata onestop >>"$LOG" 2>&1 || true
+  sysrc -q -x netdata_enable >/dev/null 2>&1 || true
+  pkg delete -y netdata >>"$LOG" 2>&1 || true
+  info "Netdata das versões anteriores desligado e removido (o disco agora abre o baobab)"
 fi
 
 # versões anteriores instalavam firewall (pf) e menu de rede: desliga e remove o que for deste projeto

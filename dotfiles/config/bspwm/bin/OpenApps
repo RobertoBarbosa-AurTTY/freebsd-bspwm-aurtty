@@ -84,6 +84,13 @@ case "$1" in
 	--soundcontrol)
 		pavucontrol
 		;;
+	--sysmon)
+		# FreeBSD: Mission Center is Linux-only -> gnome-system-monitor (aurtty-painel)
+		${SYSMON:-aurtty-painel ram}
+		;;
+	--diskusage)
+		${DISKUSAGE:-aurtty-painel disco}
+		;;
 		# Eww Widgets
 	--KeyHelp)
 		Help
@@ -92,7 +99,12 @@ case "$1" in
 		eww -c "$WIDGET_DIR" open --toggle launchermenu
 		;;
 	--player)
-		eww -c "$WIDGET_DIR" open --toggle music
+		# FreeBSD: no eww, the music widget opens ncmpcpp instead
+		Term --music
+		;;
+	--calendar)
+		# FreeBSD: no eww, the calendar is gsimplecal (click again closes it)
+		pkill -x gsimplecal || gsimplecal &
 		;;
 	*)
 		echo "Invalid Option"

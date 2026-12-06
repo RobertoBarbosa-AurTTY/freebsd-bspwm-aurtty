@@ -1,0 +1,41 @@
+// Shutdown timer submenu, reuses the PowerMenu look
+
+@import "PowerMenu.rasi"
+
+configuration {
+    markup-rows:                false;
+}
+
+window {
+    width:                       30%;
+}
+
+inputbar {
+    children:                    [ "textbox-prompt-colon", "prompt", "entry" ];
+}
+
+entry {
+    enabled:                     true;
+    padding:                     12px;
+    background-color:            @background-alt;
+    text-color:                  @foreground;
+    cursor:                      text;
+    placeholder:                 "digite aqui...";
+    placeholder-color:           @selected;
+    vertical-align:              0.5;
+}
+
+listview {
+    columns:                     1;
+    lines:                       7;
+    fixed-height:                true;
+}
+
+element {
+    padding:                     12px;
+}
+
+element-text {
+    font:                        "JetBrainsMono Nerd Font 12";
+    horizontal-align:            0;
+}
