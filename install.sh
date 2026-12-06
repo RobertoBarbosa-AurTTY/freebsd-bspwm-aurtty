@@ -1,14 +1,18 @@
 #!/bin/sh
-# freebsd-bspwm-aurtty: pós-instalação do FreeBSD para desenvolvimento, com bspwm.
+# freebsd-bspwm-aurtty: FreeBSD post-install for development, with bspwm.
+# pós-instalação do FreeBSD para desenvolvimento, com bspwm.
 # Visual baseado no tema Emilia (créditos e licença no README; GPL-3.0).
 #
-# Uso, como root, num FreeBSD recém-instalado:
+# Usage / uso, as root on a fresh FreeBSD:
 #   pkg install -y git && git clone https://github.com/RobertoBarbosa-AurTTY/freebsd-bspwm-aurtty
 #   cd freebsd-bspwm-aurtty && sh install.sh
 #
-# Atualizar uma instalação existente (reaproveita as respostas salvas):
-#   aurtty-update                 # git pull + sh install.sh --atualizar
-#   sh install.sh --atualizar     # só reaplica a versão que está nesta pasta
+# Update an existing install (reuses the saved answers):
+#   aurtty-update                 # git pull + sh install.sh --update
+#   sh install.sh --update        # só reaplica a versão que está nesta pasta
+#
+# Language / idioma: English or Portuguese, asked on the first screen.
+# AURTTY_LANG=en|pt skips the question.
 set -eu
 
 RAIZ=$(cd "$(dirname "$0")" && pwd)
@@ -16,11 +20,32 @@ DOT="$RAIZ/dotfiles"
 LOG=/var/log/freebsd-bspwm-aurtty.log
 CONF_SALVO=/usr/local/etc/freebsd-bspwm-aurtty.conf   # respostas da última instalação
 
+# ---------- idioma (en|pt) ----------
+# AURTTY_LANG manda; senão o idioma salvo na última instalação (instalações
+# anteriores a esta opção eram em português); senão o do ambiente ($LANG).
+PERGUNTAR_IDIOMA=1
+IDIOMA=${AURTTY_LANG:-}
+if [ -n "$IDIOMA" ]; then
+  PERGUNTAR_IDIOMA=0
+elif [ -r "$CONF_SALVO" ]; then
+  IDIOMA=$(sed -n "s/^IDIOMA='\{0,1\}\([a-z]*\)'\{0,1\}$/\1/p" "$CONF_SALVO" | head -n 1)
+  [ -n "$IDIOMA" ] || IDIOMA=pt
+fi
+if [ -z "$IDIOMA" ]; then
+  case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in pt*) IDIOMA=pt ;; *) IDIOMA=en ;; esac
+fi
+case $IDIOMA in en|pt) ;; *) IDIOMA=en ;; esac
+
+L() { # L "english" "português" -> the text in the chosen language
+  if [ "$IDIOMA" = pt ]; then printf '%s' "$2"; else printf '%s' "$1"; fi
+}
+
 MODO=instalar
 case ${1:-} in
-  --atualizar|-u) MODO=atualizar ;;
+  --update|--atualizar|-u) MODO=atualizar ;;
   -h|--help)
-    cat <<'AJUDA'
+    if [ "$IDIOMA" = pt ]; then
+      cat <<'AJUDA'
 uso: sh install.sh [--atualizar]
 
   (sem opção)     instala, fazendo as perguntas
@@ -29,10 +54,24 @@ uso: sh install.sh [--atualizar]
                   (sem perguntas; as configs atuais vão para um backup)
 
 O comando aurtty-update faz git pull do repositório e roda o --atualizar.
+Idioma: AURTTY_LANG=en ou AURTTY_LANG=pt pula a pergunta.
 AJUDA
+    else
+      cat <<'HELP'
+usage: sh install.sh [--update]
+
+  (no option)     install, asking the questions
+  --update        reapply configs, themes, scripts and new packages using the
+                  answers saved in /usr/local/etc/freebsd-bspwm-aurtty.conf
+                  (no questions; the current configs are backed up first)
+
+The aurtty-update command runs git pull on the repository and then --update.
+Language: AURTTY_LANG=en or AURTTY_LANG=pt skips the question.
+HELP
+    fi
     exit 0 ;;
   "") ;;
-  *) echo "opção desconhecida: $1 (veja sh install.sh --help)" >&2; exit 2 ;;
+  *) echo "$(L "unknown option: $1 (see sh install.sh --help)" "opção desconhecida: $1 (veja sh install.sh --help)")" >&2; exit 2 ;;
 esac
 
 # Recursos externos fixados (versão + sha256)
@@ -117,13 +156,13 @@ dlg() { # dlg "título" --<diálogo> ...  -> saída em $RESPOSTA, retorna o cód
 
 erro() {
   if [ "$UI" = dialog ] && [ "$INSTALANDO" -eq 1 ]; then
-    printf 'ERRO: %s\n' "$*"
+    printf '%s: %s\n' "$(L ERROR ERRO)" "$*"
     ERRO_MOSTRADO=1
-    dlg "Erro" --msgbox "$*\n\nDetalhes no log: $LOG" 0 "$LARG" || true
+    dlg "$(L Error Erro)" --msgbox "$*\n\n$(L "Details in the log" "Detalhes no log"): $LOG" 0 "$LARG" || true
     clear </dev/tty >/dev/tty 2>&1 || true
-    printf 'ERRO: %s (log: %s)\n' "$*" "$LOG" >&4
+    printf '%s: %s (log: %s)\n' "$(L ERROR ERRO)" "$*" "$LOG" >&4
   else
-    cor '1;31' "ERRO: $*" >&2
+    cor '1;31' "$(L ERROR ERRO): $*" >&2
   fi
   exit 1
 }
@@ -135,23 +174,24 @@ perguntar() { # perguntar "texto" padrão -> $RESPOSTA (modo texto)
   [ -n "$RESPOSTA" ] || RESPOSTA=$2
 }
 
-sim() { # sim "texto" s|n (modo texto)
-  perguntar "$1 (s/n)" "$2"
+sim() { # sim "texto" s|n (modo texto; em inglês mostra y/n)
+  _sd=$2; [ "$IDIOMA" = en ] && { [ "$_sd" = s ] && _sd=y; }
+  perguntar "$1 ($(L y/n s/n))" "$_sd"
   case $RESPOSTA in [sSyY]*) return 0 ;; *) return 1 ;; esac
 }
 
 sair_se_quiser() { # depois de "Sair" ou Esc numa tela
-  if dlg "Sair" --yes-label Sair --no-label Voltar --default-no \
-    --yesno "Sair do instalador?\n\nNada foi alterado no sistema até aqui." 9 "$LARG"; then
+  if dlg "$(L Quit Sair)" --yes-label "$(L Quit Sair)" --no-label "$(L Back Voltar)" --default-no \
+    --yesno "$(L "Quit the installer?\n\nNothing has been changed on the system so far." "Sair do instalador?\n\nNada foi alterado no sistema até aqui.")" 9 "$LARG"; then
     clear </dev/tty >/dev/tty 2>&1 || true
-    _t "Instalação cancelada. Nada foi alterado."; echo
+    _t "$(L "Installation cancelled. Nothing was changed." "Instalação cancelada. Nada foi alterado.")"; echo
     exit 0
   fi
 }
 
 ui_aviso() { # ui_aviso "texto"
   if [ "$UI" = dialog ]; then
-    dlg "Atenção" --msgbox "$1" 0 "$LARG" || true
+    dlg "$(L Warning Atenção)" --msgbox "$1" 0 "$LARG" || true
   else
     cor '1;33' "$(_linhas "$1")"
   fi
@@ -159,7 +199,7 @@ ui_aviso() { # ui_aviso "texto"
 
 ui_input() { # ui_input título texto padrão -> $RESPOSTA
   if [ "$UI" = dialog ]; then
-    until dlg "$1" --ok-label Próximo --cancel-label Sair --inputbox "$2" 0 "$LARG" "$3"; do sair_se_quiser; done
+    until dlg "$1" --ok-label "$(L Next Próximo)" --cancel-label "$(L Quit Sair)" --inputbox "$2" 0 "$LARG" "$3"; do sair_se_quiser; done
   else
     echo; _linhas "$2"; perguntar "$1" "$3"
   fi
@@ -167,7 +207,7 @@ ui_input() { # ui_input título texto padrão -> $RESPOSTA
 
 ui_senha() { # ui_senha título texto -> $RESPOSTA (sem eco)
   if [ "$UI" = dialog ]; then
-    until dlg "$1" --insecure --ok-label Próximo --cancel-label Sair --passwordbox "$2" 0 "$LARG"; do sair_se_quiser; done
+    until dlg "$1" --insecure --ok-label "$(L Next Próximo)" --cancel-label "$(L Quit Sair)" --passwordbox "$2" 0 "$LARG"; do sair_se_quiser; done
   else
     printf '\033[1;34m?\033[0m %s: ' "$1"
     RESPOSTA=""; stty -echo </dev/tty; read -r RESPOSTA </dev/tty || true; stty echo </dev/tty; echo
@@ -177,7 +217,7 @@ ui_senha() { # ui_senha título texto -> $RESPOSTA (sem eco)
 ui_menu() { # ui_menu título texto padrão tag desc [tag desc]... -> $RESPOSTA
   _mt=$1; _mx=$2; _mp=$3; shift 3
   if [ "$UI" = dialog ]; then
-    until dlg "$_mt" --default-item "$_mp" --ok-label Escolher --cancel-label Sair \
+    until dlg "$_mt" --default-item "$_mp" --ok-label "$(L Choose Escolher)" --cancel-label "$(L Quit Sair)" \
       --menu "$_mx" 0 "$LARG" 0 "$@"; do sair_se_quiser; done
     return 0
   fi
@@ -187,14 +227,14 @@ ui_menu() { # ui_menu título texto padrão tag desc [tag desc]... -> $RESPOSTA
   while :; do
     perguntar "$_mt" "$_mp"
     case $_tags in *" $RESPOSTA "*) return 0 ;; esac
-    cor '1;31' "    opção inválida: $RESPOSTA"
+    cor '1;31' "    $(L "invalid option" "opção inválida"): $RESPOSTA"
   done
 }
 
 ui_check() { # ui_check título texto tag desc on|off [...] -> $RESPOSTA com as tags marcadas
   _ct=$1; _cx=$2; shift 2
   if [ "$UI" = dialog ]; then
-    until dlg "$_ct" --ok-label Próximo --cancel-label Sair \
+    until dlg "$_ct" --ok-label "$(L Next Próximo)" --cancel-label "$(L Quit Sair)" \
       --checklist "$_cx" 0 "$LARG" 0 "$@"; do sair_se_quiser; done
     RESPOSTA=$(printf '%s' "$RESPOSTA" | tr -d "\"'")
     return 0
@@ -244,7 +284,7 @@ progresso() { # progresso pct_da_etapa "detalhe"
     fi
   done
   IFS=$_pifs
-  dlg "Instalando" --mixedgauge "\n${_pdet:- }\n\nLog: $LOG" 0 "$LARG" "$((_pfeito / _ptot))" "$@" || true
+  dlg "$(L Installing Instalando)" --mixedgauge "\n${_pdet:- }\n\nLog: $LOG" 0 "$LARG" "$((_pfeito / _ptot))" "$@" || true
 }
 
 ao_sair() {
@@ -252,25 +292,25 @@ ao_sair() {
   [ -n "$TMP" ] && rm -rf "$TMP"
   if [ "$_rc" -ne 0 ] && [ "$INSTALANDO" -eq 1 ] && [ "$UI" = dialog ] && [ "$ERRO_MOSTRADO" -eq 0 ]; then
     tail -n 40 "$LOG" > "$LOG.fim" 2>/dev/null || true
-    dlg "A instalação parou (código $_rc)" --exit-label Fechar --textbox "$LOG.fim" 20 76 || true
+    dlg "$(L "The installation stopped (code $_rc)" "A instalação parou (código $_rc)")" --exit-label "$(L Close Fechar)" --textbox "$LOG.fim" 20 76 || true
     rm -f "$LOG.fim"
     clear </dev/tty >/dev/tty 2>&1 || true
-    printf 'A instalação parou (código %s). Log completo: %s\n' "$_rc" "$LOG" >&4
+    printf '%s\n' "$(L "The installation stopped (code $_rc). Full log: $LOG" "A instalação parou (código $_rc). Log completo: $LOG")" >&4
   fi
 }
 trap ao_sair EXIT
 trap 'exit 130' INT TERM
 
 baixar_verificado() { # url sha256 destino [nome na tela]
-  progresso "$PCT" "Baixando e conferindo (sha256): ${4:-${1##*/}}"
-  fetch -q -o "$3" "$1" || erro "falha ao baixar $1"
-  [ "$(sha256 -q "$3")" = "$2" ] || erro "checksum não confere: $1"
+  progresso "$PCT" "$(L "Downloading and verifying (sha256)" "Baixando e conferindo (sha256)"): ${4:-${1##*/}}"
+  fetch -q -o "$3" "$1" || erro "$(L "download failed" "falha ao baixar"): $1"
+  [ "$(sha256 -q "$3")" = "$2" ] || erro "$(L "checksum mismatch" "checksum não confere"): $1"
 }
 
 # ---------- checagens ----------
-[ "$(uname -s)" = FreeBSD ] || erro "este script é para FreeBSD"
-[ "$(id -u)" -eq 0 ] || erro "rode como root (su -)"
-[ -d "$DOT/config/bspwm" ] || erro "pasta dotfiles/ não encontrada ao lado do script"
+[ "$(uname -s)" = FreeBSD ] || erro "$(L "this script is for FreeBSD" "este script é para FreeBSD")"
+[ "$(id -u)" -eq 0 ] || erro "$(L "run it as root (su -)" "rode como root (su -)")"
+[ -d "$DOT/config/bspwm" ] || erro "$(L "dotfiles/ folder not found next to the script" "pasta dotfiles/ não encontrada ao lado do script")"
 
 # ---------- respostas salvas (modo --atualizar) ----------
 carregar_respostas() { # lê o arquivo linha a linha (sem executar nada dele)
@@ -284,6 +324,7 @@ carregar_respostas() { # lê o arquivo linha a linha (sem executar nada dele)
       LOGIN) LOGIN=$_v ;;
       TERMINAL) TERMINAL=$_v ;;
       DEV) DEV=$_v ;;
+      IDIOMA) case $_v in en|pt) [ -n "${AURTTY_LANG:-}" ] || IDIOMA=$_v ;; esac ;;
     esac
   done < "$CONF_SALVO"
   case ${VIDEO:-} in 1|2|3|4) ;; *) return 1 ;; esac
@@ -305,28 +346,33 @@ VIDEO='$VIDEO'
 LOGIN='$LOGIN'
 TERMINAL='$TERMINAL'
 DEV='$DEV'
+IDIOMA='$IDIOMA'
 SALVO
   chmod 644 "$CONF_SALVO.novo"
   fsync "$CONF_SALVO.novo" 2>/dev/null || sync
   mv -f "$CONF_SALVO.novo" "$CONF_SALVO"
 }
 
-_sn() { if [ "$1" -eq 1 ]; then echo sim; else echo não; fi; }
+_sn() { if [ "$1" -eq 1 ]; then L yes sim; else L no não; fi; }
 
 montar_resumo() {
   case $VIDEO in
-    1) VIDEO_DESC="VM com BIOS (vesa)" ;;
-    2) VIDEO_DESC="UEFI sem driver (scfb)" ;;
-    3) VIDEO_DESC="Intel ou AMD (drm-kmod)" ;;
+    1) VIDEO_DESC=$(L "VM with BIOS (vesa)" "VM com BIOS (vesa)") ;;
+    2) VIDEO_DESC=$(L "UEFI without a driver (scfb)" "UEFI sem driver (scfb)") ;;
+    3) VIDEO_DESC=$(L "Intel or AMD (drm-kmod)" "Intel ou AMD (drm-kmod)") ;;
     4) VIDEO_DESC="NVIDIA" ;;
   esac
   case $LOGIN in
-    1) LOGIN_DESC="tela de login (LightDM)" ;;
-    2) LOGIN_DESC="ttyv0, abre o bspwm sozinho" ;;
+    1) LOGIN_DESC=$(L "login screen (LightDM)" "tela de login (LightDM)") ;;
+    2) LOGIN_DESC=$(L "ttyv0, bspwm starts on its own" "ttyv0, abre o bspwm sozinho") ;;
     3) LOGIN_DESC="manual (startx)" ;;
   esac
-  _novo=""; [ "$CRIAR_USUARIO" -eq 1 ] && _novo=" (novo)"
-  RESUMO="Usuário:   $USUARIO$_novo\nTeclado:   $TECLADO\nVídeo:     $VIDEO_DESC\nEntrada:   $LOGIN_DESC\nTerminal:  $(_sn "$TERMINAL")\nBackend:   $(_sn "$DEV")"
+  _novo=""; [ "$CRIAR_USUARIO" -eq 1 ] && _novo=" $(L "(new)" "(novo)")"
+  if [ "$IDIOMA" = pt ]; then
+    RESUMO="Idioma:    português\nUsuário:   $USUARIO$_novo\nTeclado:   $TECLADO\nVídeo:     $VIDEO_DESC\nEntrada:   $LOGIN_DESC\nTerminal:  $(_sn "$TERMINAL")\nBackend:   $(_sn "$DEV")"
+  else
+    RESUMO="Language:  English\nUser:      $USUARIO$_novo\nKeyboard:  $TECLADO\nVideo:     $VIDEO_DESC\nLogin:     $LOGIN_DESC\nTerminal:  $(_sn "$TERMINAL")\nBackend:   $(_sn "$DEV")"
+  fi
 }
 
 PERGUNTAR=1
@@ -335,46 +381,73 @@ if [ "$MODO" = atualizar ]; then
   if carregar_respostas; then
     PERGUNTAR=0
     montar_resumo
-    _txt="Atualiza esta instalação com a versão do script em:\n$RAIZ\n\n$RESUMO\n\nAs configs atuais (bspwm, barra, terminal...) vão para um backup em ~/.config-backup-<data> antes de serem substituídas."
+    _txt=$(L "Updates this install with the version of the script in:\n$RAIZ\n\n$RESUMO\n\nThe current configs (bspwm, bar, terminal...) are backed up to ~/.config-backup-<date> before being replaced." \
+             "Atualiza esta instalação com a versão do script em:\n$RAIZ\n\n$RESUMO\n\nAs configs atuais (bspwm, barra, terminal...) vão para um backup em ~/.config-backup-<data> antes de serem substituídas.")
     if [ "$UI" = dialog ]; then
       _rc=0
-      dlg "Atualizar" --yes-label Atualizar --no-label "Mudar opções" --yesno "$_txt" 0 "$LARG" || _rc=$?
+      dlg "$(L Update Atualizar)" --yes-label "$(L Update Atualizar)" --no-label "$(L "Change options" "Mudar opções")" --yesno "$_txt" 0 "$LARG" || _rc=$?
       case $_rc in
         0) ;;
         1) PERGUNTAR=1 ;;
         *) sair_se_quiser; PERGUNTAR=1 ;;
       esac
     else
-      titulo "Atualizar"; _linhas "$_txt"; echo
-      sim "Atualizar com essas opções? (n refaz as perguntas)" s || PERGUNTAR=1
+      titulo "$(L Update Atualizar)"; _linhas "$_txt"; echo
+      sim "$(L "Update with these options? (n asks the questions again)" "Atualizar com essas opções? (n refaz as perguntas)")" s || PERGUNTAR=1
     fi
   else
-    ui_aviso "Não achei respostas salvas válidas em $CONF_SALVO\n(instalação feita antes desta versão?).\n\nVou fazer as perguntas agora e salvar para as próximas atualizações."
+    ui_aviso "$(L "No valid saved answers found in $CONF_SALVO\n(installed before this version?).\n\nI will ask the questions now and save them for the next updates." \
+                 "Não achei respostas salvas válidas em $CONF_SALVO\n(instalação feita antes desta versão?).\n\nVou fazer as perguntas agora e salvar para as próximas atualizações.")"
   fi
 fi
 
 # ---------- perguntas ----------
 # as perguntas leem do terminal; sem ele (ex.: ssh sem -t, cron) não há como responder
 if [ "$PERGUNTAR" -eq 1 ] && ! (: </dev/tty) 2>/dev/null; then
-  erro "sem terminal para as perguntas: rode pelo console ou com ssh -t (no modo --atualizar, precisa de respostas salvas em $CONF_SALVO)"
+  erro "$(L "no terminal for the questions: run it from the console or with ssh -t (--update needs saved answers in $CONF_SALVO)" \
+             "sem terminal para as perguntas: rode pelo console ou com ssh -t (no modo --atualizar, precisa de respostas salvas em $CONF_SALVO)")"
 fi
+
+# primeira tela: o idioma (bilíngue, com o detectado já marcado)
+if [ "$PERGUNTAR" -eq 1 ] && [ "$PERGUNTAR_IDIOMA" -eq 1 ]; then
+  if [ "$UI" = dialog ]; then
+    _rc=0
+    dlg "Language / Idioma" --default-item "$IDIOMA" --ok-label "OK" --cancel-label "Quit / Sair" \
+      --menu "Choose the installer language.\nEscolha o idioma do instalador." 0 "$LARG" 0 \
+      en "English" pt "Português (Brasil)" || _rc=$?
+    case $_rc in
+      0) IDIOMA=$RESPOSTA ;;
+      *) clear </dev/tty >/dev/tty 2>&1 || true; echo "Cancelled / Cancelado."; exit 0 ;;
+    esac
+  else
+    echo
+    echo "    en) English"
+    echo "    pt) Português (Brasil)"
+    perguntar "Language / Idioma" "$IDIOMA"
+    case $RESPOSTA in pt*|PT*) IDIOMA=pt ;; *) IDIOMA=en ;; esac
+  fi
+fi
+
 if [ "$PERGUNTAR" -eq 0 ]; then
   :
 elif [ "$UI" = dialog ] && [ "$MODO" = instalar ]; then
-  dlg "Bem-vindo" --yes-label Começar --no-label Sair --yesno \
+  dlg "$(L Welcome Bem-vindo)" --yes-label "$(L Start Começar)" --no-label "$(L Quit Sair)" --yesno \
+"$(L "This installer turns FreeBSD into a development desktop with bspwm and the Emilia theme.\n\n\
+It installs Xorg, bspwm, polybar, picom, rofi, alacritty, Firefox, Thunar and Neovim (AstroNvim), with themes, icons and fonts.\n\n\
+Nothing changes on the system until you confirm the summary.\n\
+Arrows and Tab move, Space toggles, Enter confirms." \
 "Este instalador transforma o FreeBSD num ambiente de desenvolvimento com o bspwm e o tema Emilia.\n\n\
 Instala o Xorg, bspwm, polybar, picom, rofi, alacritty, Firefox, Thunar e Neovim (AstroNvim), com temas, ícones e fontes.\n\n\
 Nada muda no sistema até você confirmar o resumo.\n\
-Setas e Tab navegam, Espaço marca, Enter confirma." 0 "$LARG" || sair_se_quiser
+Setas e Tab navegam, Espaço marca, Enter confirma.")" 0 "$LARG" || sair_se_quiser
 else
-  cat <<'EOF'
-
-  ┌──────────────────────────────────────────────┐
-  │  freebsd-bspwm-aurtty                        │
-  │  ambiente de desenvolvimento com bspwm       │
-  └──────────────────────────────────────────────┘
-EOF
-  titulo "Configuração"
+  echo
+  echo "  ┌──────────────────────────────────────────────┐"
+  echo "  │  freebsd-bspwm-aurtty                        │"
+  L    "  │  bspwm development desktop                   │" \
+       "  │  ambiente de desenvolvimento com bspwm       │"; echo
+  echo "  └──────────────────────────────────────────────┘"
+  titulo "$(L Setup Configuração)"
 fi
 
 # sugestão do driver de vídeo
@@ -384,21 +457,21 @@ else
   SUG=3
 fi
 
-USUARIO=${USUARIO:-${SUDO_USER:-}}; TECLADO=${TECLADO:-br}; VIDEO=${VIDEO:-$SUG}; LOGIN=${LOGIN:-1}
+USUARIO=${USUARIO:-${SUDO_USER:-}}; TECLADO=${TECLADO:-$(L us br)}; VIDEO=${VIDEO:-$SUG}; LOGIN=${LOGIN:-1}
 OPCIONAIS=""
 [ "${TERMINAL:-1}" -eq 1 ] && OPCIONAIS="terminal"
 [ "${DEV:-1}" -eq 1 ] && OPCIONAIS="$OPCIONAIS dev"
 while [ "$PERGUNTAR" -eq 1 ]; do
   while :; do
-    ui_input "Usuário" "Usuário que vai usar o bspwm.\nSe ele não existir, será criado agora." "$USUARIO"
+    ui_input "$(L User Usuário)" "$(L "User who will use bspwm.\nIf it does not exist, it will be created now." "Usuário que vai usar o bspwm.\nSe ele não existir, será criado agora.")" "$USUARIO"
     USUARIO=$RESPOSTA
-    if [ -z "$USUARIO" ]; then ui_aviso "Informe um usuário."; continue; fi
+    if [ -z "$USUARIO" ]; then ui_aviso "$(L "Enter a user name." "Informe um usuário.")"; continue; fi
     CRIAR_USUARIO=0
     id "$USUARIO" >/dev/null 2>&1 || CRIAR_USUARIO=1
     if [ $CRIAR_USUARIO -eq 1 ]; then
       case $USUARIO in
         [a-z_]*[!a-z0-9_-]*|[!a-z_]*)
-          ui_aviso "Nome inválido: '$USUARIO'.\nUse letras minúsculas, números, _ ou -, começando por letra."
+          ui_aviso "$(L "Invalid name: '$USUARIO'.\nUse lowercase letters, digits, _ or -, starting with a letter." "Nome inválido: '$USUARIO'.\nUse letras minúsculas, números, _ ou -, começando por letra.")"
           continue ;;
       esac
     fi
@@ -406,43 +479,48 @@ while [ "$PERGUNTAR" -eq 1 ]; do
   done
   if [ $CRIAR_USUARIO -eq 1 ]; then
     while :; do
-      ui_senha "Senha" "O usuário '$USUARIO' não existe e será criado.\nSenha para $USUARIO:"
+      ui_senha "$(L Password Senha)" "$(L "User '$USUARIO' does not exist and will be created.\nPassword for $USUARIO:" "O usuário '$USUARIO' não existe e será criado.\nSenha para $USUARIO:")"
       SENHA=$RESPOSTA
-      ui_senha "Senha" "Repita a senha de $USUARIO:"
+      ui_senha "$(L Password Senha)" "$(L "Repeat the password for $USUARIO:" "Repita a senha de $USUARIO:")"
       SENHA2=$RESPOSTA
       [ -n "$SENHA" ] && [ "$SENHA" = "$SENHA2" ] && break
-      ui_aviso "As senhas não conferem (ou estão vazias). Tente de novo."
+      ui_aviso "$(L "The passwords do not match (or are empty). Try again." "As senhas não conferem (ou estão vazias). Tente de novo.")"
     done
   fi
 
-  ui_menu "Teclado" "Layout do teclado no ambiente gráfico." "$TECLADO" \
-    br "Português do Brasil (ABNT2)" \
-    us "Inglês (EUA)" \
-    outro "Outro layout do XKB (digitar o nome)"
-  TECLADO=$RESPOSTA
-  if [ "$TECLADO" = outro ]; then
-    ui_input "Teclado" "Nome do layout no XKB (ex.: pt, es, de, fr):" ""
-    TECLADO=${RESPOSTA:-br}
+  _outro=$(L other outro)
+  _tp=$TECLADO; case $_tp in br|us) ;; *) _tp=$_outro ;; esac
+  ui_menu "$(L Keyboard Teclado)" "$(L "Keyboard layout in the graphical desktop." "Layout do teclado no ambiente gráfico.")" "$_tp" \
+    us "$(L "English (US)" "Inglês (EUA)")" \
+    br "$(L "Brazilian Portuguese (ABNT2)" "Português do Brasil (ABNT2)")" \
+    "$_outro" "$(L "Another XKB layout (type its name)" "Outro layout do XKB (digitar o nome)")"
+  if [ "$RESPOSTA" = "$_outro" ]; then
+    _tp=""; case $TECLADO in br|us) ;; *) _tp=$TECLADO ;; esac
+    ui_input "$(L Keyboard Teclado)" "$(L "XKB layout name (e.g. gb, pt, es, de, fr):" "Nome do layout no XKB (ex.: pt, es, de, fr):")" "$_tp"
+    RESPOSTA=$(printf '%s' "$RESPOSTA" | tr -cd 'a-z0-9_,-')
+    TECLADO=${RESPOSTA:-$(L us br)}
+  else
+    TECLADO=$RESPOSTA
   fi
 
-  ui_menu "Vídeo" "Qual vídeo este computador usa?\nA sugestão para esta máquina já vem marcada ($SUG)." "$VIDEO" \
-    1 "VM com BIOS (vesa)" \
-    2 "VM ou PC com UEFI, sem driver (scfb)" \
-    3 "Intel ou AMD (drm-kmod)" \
+  ui_menu "$(L Video Vídeo)" "$(L "Which graphics does this computer use?\nThe suggestion for this machine is already selected ($SUG)." "Qual vídeo este computador usa?\nA sugestão para esta máquina já vem marcada ($SUG).")" "$VIDEO" \
+    1 "$(L "VM with BIOS (vesa)" "VM com BIOS (vesa)")" \
+    2 "$(L "VM or PC with UEFI, no driver (scfb)" "VM ou PC com UEFI, sem driver (scfb)")" \
+    3 "$(L "Intel or AMD (drm-kmod)" "Intel ou AMD (drm-kmod)")" \
     4 "NVIDIA"
   VIDEO=$RESPOSTA
 
-  ui_menu "Login" "Como você quer entrar no bspwm?" "$LOGIN" \
-    1 "Tela de login gráfica (LightDM, tema Emilia)" \
-    2 "Terminal: entrar no ttyv0 e o bspwm abre sozinho" \
-    3 "Manual: rodar startx"
+  ui_menu "Login" "$(L "How do you want to start bspwm?" "Como você quer entrar no bspwm?")" "$LOGIN" \
+    1 "$(L "Graphical login screen (LightDM, Emilia theme)" "Tela de login gráfica (LightDM, tema Emilia)")" \
+    2 "$(L "Terminal: log in on ttyv0 and bspwm starts" "Terminal: entrar no ttyv0 e o bspwm abre sozinho")" \
+    3 "$(L "Manual: run startx" "Manual: rodar startx")"
   LOGIN=$RESPOSTA
 
   _on_t=off; marcado terminal "$OPCIONAIS" && _on_t=on
   _on_d=off; marcado dev "$OPCIONAIS" && _on_d=on
-  ui_check "Opcionais" "Espaço marca ou desmarca." \
-    terminal "Terminal AurTTY: oh-my-bash, ble.sh, fzf-tab" "$_on_t" \
-    dev "Ferramentas backend: node, deno, python..." "$_on_d"
+  ui_check "$(L Extras Opcionais)" "$(L "Space selects or clears." "Espaço marca ou desmarca.")" \
+    terminal "$(L "AurTTY terminal: oh-my-bash, ble.sh, fzf-tab" "Terminal AurTTY: oh-my-bash, ble.sh, fzf-tab")" "$_on_t" \
+    dev "$(L "Backend tools: node, deno, python..." "Ferramentas backend: node, deno, python...")" "$_on_d"
   OPCIONAIS=$RESPOSTA
   TERMINAL=0; marcado terminal "$OPCIONAIS" && TERMINAL=1
   DEV=0; marcado dev "$OPCIONAIS" && DEV=1
@@ -451,33 +529,41 @@ while [ "$PERGUNTAR" -eq 1 ]; do
 
   if [ "$UI" = dialog ]; then
     _rc=0
-    dlg "Resumo" --yes-label Instalar --no-label Refazer --yesno \
-      "$RESUMO\n\nA instalação leva alguns minutos e baixa os pacotes da internet." 0 "$LARG" || _rc=$?
+    dlg "$(L Summary Resumo)" --yes-label "$(L Install Instalar)" --no-label "$(L "Start over" Refazer)" --yesno \
+      "$RESUMO\n\n$(L "The installation takes a few minutes and downloads packages from the internet." "A instalação leva alguns minutos e baixa os pacotes da internet.")" 0 "$LARG" || _rc=$?
     case $_rc in
       0) break ;;
       1) continue ;;
       *) sair_se_quiser ;;
     esac
   else
-    echo; titulo "Resumo"; _linhas "$RESUMO"; echo
-    sim "Continuar?" s || exit 0
+    echo; titulo "$(L Summary Resumo)"; _linhas "$RESUMO"; echo
+    sim "$(L Continue? Continuar?)" s || exit 0
     break
   fi
 done
 AUTOX=0; [ "$LOGIN" = 2 ] && AUTOX=1
 salvar_respostas
 
-ETAPAS="55:Pacotes
-3:Sistema e usuário
-8:Temas, ícones e cursor
-8:Fontes
-4:Dotfiles e AstroNvim"
+E_PKG=$(L Packages Pacotes)
+E_SIS=$(L "System and user" "Sistema e usuário")
+E_TEMA=$(L "Themes, icons and cursor" "Temas, ícones e cursor")
+E_FONT=$(L Fonts Fontes)
+E_DOT=$(L "Dotfiles and AstroNvim" "Dotfiles e AstroNvim")
+E_LOGIN=$(L "Login screen" "Tela de login")
+E_TERM=$(L "AurTTY terminal" "Terminal AurTTY")
+E_FIM=$(L "Final touches" "Ajustes finais")
+ETAPAS="55:$E_PKG
+3:$E_SIS
+8:$E_TEMA
+8:$E_FONT
+4:$E_DOT"
 [ "$LOGIN" = 1 ] && ETAPAS="$ETAPAS
-6:Tela de login"
+6:$E_LOGIN"
 [ $TERMINAL -eq 1 ] && ETAPAS="$ETAPAS
-8:Terminal AurTTY"
+8:$E_TERM"
 ETAPAS="$ETAPAS
-2:Ajustes finais"
+2:$E_FIM"
 
 # daqui em diante a saída detalhada vai para o log e a tela mostra o progresso
 INSTALANDO=1
@@ -489,9 +575,9 @@ else
 fi
 
 # ---------- pacotes ----------
-etapa "Pacotes"
-info "log em $LOG"
-progresso 0 "Atualizando o catálogo de pacotes (pkg update)..."
+etapa "$E_PKG"
+info "$(L "log file:" "log em") $LOG"
+progresso 0 "$(L "Updating the package catalogue (pkg update)..." "Atualizando o catálogo de pacotes (pkg update)...")"
 export ASSUME_ALWAYS_YES=yes
 pkg bootstrap -q </dev/null >>"$LOG" 2>&1 || true
 pkg update -q </dev/null >>"$LOG" 2>&1
@@ -518,13 +604,13 @@ N_PKGS=$(echo "$TODOS" | wc -w | tr -d ' ')
 N=0
 for p in $TODOS; do
   N=$((N + 1))
-  progresso $(((N - 1) * 100 / N_PKGS)) "Pacote $N de $N_PKGS:  $p"
+  progresso $(((N - 1) * 100 / N_PKGS)) "$(L "Package $N of $N_PKGS:  $p" "Pacote $N de $N_PKGS:  $p")"
   printf '    %-28s' "$p"
-  if pkg install -q "$p" </dev/null >>"$LOG" 2>&1; then cor '0;32' ok; else cor '0;31' falhou; FALHARAM="$FALHARAM $p"; fi
+  if pkg install -q "$p" </dev/null >>"$LOG" 2>&1; then cor '0;32' ok; else cor '0;31' "$(L failed falhou)"; FALHARAM="$FALHARAM $p"; fi
 done
 
 # ---------- sistema ----------
-etapa "Sistema e usuário"
+etapa "$E_SIS"
 sysrc -q dbus_enable=YES >/dev/null
 service dbus status >/dev/null 2>&1 || service dbus start >>"$LOG" 2>&1 || true
 
@@ -565,14 +651,14 @@ EndSection
 EOF
     ;;
 esac
-info "xorg.conf.d: teclado=$TECLADO"
+info "xorg.conf.d: $(L keyboard teclado)=$TECLADO"
 
 # ---------- usuário ----------
-titulo "Usuário $USUARIO"
+titulo "$(L User Usuário) $USUARIO"
 if [ $CRIAR_USUARIO -eq 1 ]; then
   printf '%s\n' "$SENHA" | pw useradd "$USUARIO" -m -G wheel,video,operator -s /bin/sh -c "$USUARIO" -h 0
   unset SENHA SENHA2
-  info "usuário criado"
+  info "$(L "user created" "usuário criado")"
 else
   pw groupmod video -m "$USUARIO"
   pw groupmod wheel -m "$USUARIO"
@@ -584,7 +670,7 @@ CASA=$(pw usershow "$USUARIO" | cut -d: -f9)
 GRUPO=$(id -gn "$USUARIO")
 
 # ---------- temas GTK, ícones e cursor ----------
-etapa "Temas, ícones e cursor"
+etapa "$E_TEMA"
 TMP=$(mktemp -d)
 for item in "$TEMA_GTK" "$TEMA_ICONES" "$TEMA_CURSOR"; do
   arq=${item% *}; sha=${item#* }
@@ -598,7 +684,7 @@ tar -xf "$TMP/${TEMA_CURSOR% *}" -C /usr/local/share/icons --strip-components 3 
 gtk-update-icon-cache -q -f /usr/local/share/icons/TokyoNight-SE 2>/dev/null || true
 
 # ---------- fontes ----------
-etapa "Fontes"
+etapa "$E_FONT"
 FONTES=/usr/local/share/fonts/aurtty
 mkdir -p "$FONTES"
 cp "$DOT"/fonts/* "$FONTES/"
@@ -609,7 +695,7 @@ fc-cache -f >/dev/null 2>&1
 info "JetBrainsMono Nerd Font, FontAwesome, Material Design Icons, Material Symbols, MesloLGS NF"
 
 # ---------- dotfiles ----------
-etapa "Dotfiles e AstroNvim"
+etapa "$E_DOT"
 BACKUP="$CASA/.config-backup-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$CASA/.config"
 for d in bspwm alacritty dunst jgmenu clipcat gtk-3.0; do
@@ -623,7 +709,7 @@ for f in .gtkrc-2.0 .icons; do
   if [ -e "$CASA/$f" ]; then mkdir -p "$BACKUP"; mv "$CASA/$f" "$BACKUP/"; fi
   cp -R "$DOT/home/$f" "$CASA/$f"
 done
-[ -d "$BACKUP" ] && info "configs anteriores salvas em $BACKUP"
+[ -d "$BACKUP" ] && info "$(L "previous configs saved in" "configs anteriores salvas em") $BACKUP"
 
 # ---------- AstroNvim (configuração do Neovim) ----------
 titulo "AstroNvim"
@@ -634,7 +720,7 @@ if [ -e "$CASA/.config/nvim" ]; then
 fi
 mkdir -p "$CASA/.config/nvim"
 tar -xf "$TMP/astronvim.tar.gz" -C "$CASA/.config/nvim" --strip-components 1
-info "config em ~/.config/nvim; o 'nvim' instala os plugins na primeira execução"
+info "$(L "config in ~/.config/nvim; 'nvim' installs the plugins on first run" "config em ~/.config/nvim; o 'nvim' instala os plugins na primeira execução")"
 
 # btop (aberto pelo clique na RAM): tema Tokyo Night, processos por memória
 if [ ! -e "$CASA/.config/btop/btop.conf" ]; then
@@ -654,9 +740,9 @@ for prog in CloseFX MoveResize; do
   libs="-lX11"; [ "$prog" = CloseFX ] && libs="-lX11 -lXext -lXfixes -lm"
   if cc -O2 -I/usr/local/include -L/usr/local/lib -o "$CASA/.config/bspwm/bin/$prog" \
       "$CASA/.config/bspwm/src/$prog.c" $libs >>"$LOG" 2>&1; then
-    info "$prog compilado"
+    info "$prog $(L compiled compilado)"
   else
-    info "AVISO: $prog não compilou (veja o log); o desktop funciona sem ele"
+    info "$(L "WARNING: $prog did not compile (see the log); the desktop works without it" "AVISO: $prog não compilou (veja o log); o desktop funciona sem ele")"
   fi
 done
 
@@ -736,9 +822,9 @@ fi
 
 # ---------- tela de login (LightDM) ----------
 if [ "$LOGIN" = 1 ]; then
-  etapa "Tela de login"
+  etapa "$E_LOGIN"
   for p in lightdm lightdm-gtk-greeter; do
-    progresso 30 "Pacote: $p"
+    progresso 30 "$(L Package Pacote): $p"
     pkg install -q "$p" </dev/null >>"$LOG" 2>&1 || FALHARAM="$FALHARAM $p"
   done
 
@@ -814,14 +900,14 @@ polkit.addRule(function (action, subject) {
 });
 EOF
   sysrc -q lightdm_enable=YES >/dev/null
-  info "LightDM ativado (abre sozinho no boot)"
+  info "$(L "LightDM enabled (starts on its own at boot)" "LightDM ativado (abre sozinho no boot)")"
 else
   sysrc -q lightdm_enable=NO >/dev/null 2>&1 || true
 fi
 
 # ---------- terminal ----------
 if [ $TERMINAL -eq 1 ]; then
-  etapa "Terminal AurTTY"
+  etapa "$E_TERM"
   baixar_verificado "$OMB_URL" "$OMB_SHA" "$TMP/omb.tar.gz" oh-my-bash
   baixar_verificado "$BLE_URL" "$BLE_SHA" "$TMP/ble.tar.xz"
   baixar_verificado "$FZFTAB_URL" "$FZFTAB_SHA" "$TMP/fzftab.tar.gz" fzf-tab-completion
@@ -860,16 +946,16 @@ case $- in
 esac
 EOF2
   fi
-  info "root (su -): mesmo terminal, com /bin/sh como shell de segurança"
-  info "shell padrão de $USUARIO: /usr/local/bin/bash"
+  info "$(L "root (su -): same terminal, with /bin/sh kept as the safe shell" "root (su -): mesmo terminal, com /bin/sh como shell de segurança")"
+  info "$(L "default shell of $USUARIO" "shell padrão de $USUARIO"): /usr/local/bin/bash"
 fi
 
 # ---------- atualizar: atualização com "desfazer" (boot environment do ZFS) ----------
-etapa "Ajustes finais"
+etapa "$E_FIM"
 install -m 755 "$RAIZ/extras/bin/atualizar" /usr/local/bin/atualizar
 # aurtty-update: git pull do repositório + install.sh --atualizar
 install -m 755 "$RAIZ/extras/bin/aurtty-update" /usr/local/bin/aurtty-update
-info "aurtty-update: traz a versão nova do repositório e reaplica as configs"
+info "aurtty-update: $(L "pulls the new version of the repository and reapplies the configs" "traz a versão nova do repositório e reaplica as configs")"
 # painéis da barra: RAM (gnome-system-monitor; clique direito: btop) e
 # disco (baobab; clique direito: ncdu, pois o gdu conflita com o coreutils)
 install -m 755 "$RAIZ/extras/bin/aurtty-painel" /usr/local/bin/aurtty-painel
@@ -888,7 +974,7 @@ if [ "$(sysrc -n netdata_enable 2>/dev/null)" = YES ]; then
   service netdata onestop >>"$LOG" 2>&1 || true
   sysrc -q -x netdata_enable >/dev/null 2>&1 || true
   pkg delete -y netdata >>"$LOG" 2>&1 || true
-  info "Netdata das versões anteriores desligado e removido (o disco agora abre o baobab)"
+  info "$(L "Netdata from earlier versions stopped and removed (Disk now opens baobab)" "Netdata das versões anteriores desligado e removido (o disco agora abre o baobab)")"
 fi
 
 # versões anteriores instalavam firewall (pf) e menu de rede: desliga e remove o que for deste projeto
@@ -898,26 +984,26 @@ if [ -e /etc/pf.conf ] && grep -q 'freebsd-bspwm-aurtty' /etc/pf.conf; then
   service pflog onestop >>"$LOG" 2>&1 || true
   sysrc -q -x pf_enable pflog_enable >/dev/null 2>&1 || true
   rm -f /etc/pf.conf
-  info "firewall pf das versões anteriores desligado e removido"
+  info "$(L "pf firewall from earlier versions stopped and removed" "firewall pf das versões anteriores desligado e removido")"
 fi
 if [ "$(mount -p | awk '$2 == "/" {print $3}')" = zfs ]; then
-  info "atualizar: tira uma cópia do sistema antes de atualizar (atualizar --voltar desfaz)"
+  info "atualizar: $(L "snapshots the system before upgrading (atualizar --rollback undoes it)" "tira uma cópia do sistema antes de atualizar (atualizar --voltar desfaz)")"
 else
-  info "atualizar: sistema em UFS, atualiza sem cópia (o desfazer precisa de ZFS)"
+  info "atualizar: $(L "UFS system, upgrades without a snapshot (rollback needs ZFS)" "sistema em UFS, atualiza sem cópia (o desfazer precisa de ZFS)")"
 fi
 
 # ---------- devdb: bancos de desenvolvimento em jails ----------
 if [ $DEV -eq 1 ]; then
   install -m 755 "$RAIZ/extras/bin/devdb" /usr/local/bin/devdb
   sysrc -q bastille_enable=YES >/dev/null     # as jails dos bancos voltam sozinhas no boot
-  info "devdb: 'devdb criar postgres' (ou mysql, valkey, mongo) sobe o banco numa jail"
+  info "devdb: $(L "'devdb create postgres' (or mysql, valkey, mongo) starts the database in a jail" "'devdb criar postgres' (ou mysql, valkey, mongo) sobe o banco numa jail")"
 fi
 
 # Sem GPU (vesa/scfb) o OpenGL é por software e o picom com glx inverte
 # vermelho/azul nas janelas transparentes (rofi). O xrender evita isso.
 if [ "$VIDEO" = 1 ] || [ "$VIDEO" = 2 ]; then
   sed -i '' 's/^backend = "glx";/backend = "xrender";/' "$CASA/.config/bspwm/config/picom/picom.conf"
-  info "picom: backend xrender (sem aceleração de vídeo)"
+  info "picom: $(L "xrender backend (no video acceleration)" "backend xrender (sem aceleração de vídeo)")"
 fi
 
 chown -R "$USUARIO:$GRUPO" "$CASA/.config" "$CASA/.xinitrc" "$CASA/.gtkrc-2.0" "$CASA/.icons"
@@ -925,42 +1011,42 @@ chown -R "$USUARIO:$GRUPO" "$CASA/.config" "$CASA/.xinitrc" "$CASA/.gtkrc-2.0" "
 [ -d "$BACKUP" ] && chown -R "$USUARIO:$GRUPO" "$BACKUP"
 
 # ---------- fim ----------
-progresso 100 "Concluído"
+progresso 100 "$(L Done Concluído)"
 REINICIAR=0
-FIM="A instalação terminou."
-[ "$MODO" = atualizar ] && FIM="A atualização terminou."
-[ -n "$FALHARAM" ] && FIM="$FIM Alguns pacotes falharam (veja o log):\n$FALHARAM"
+FIM=$(L "The installation finished." "A instalação terminou.")
+[ "$MODO" = atualizar ] && FIM=$(L "The update finished." "A atualização terminou.")
+[ -n "$FALHARAM" ] && FIM="$FIM $(L "Some packages failed (see the log):" "Alguns pacotes falharam (veja o log):")\n$FALHARAM"
 if [ "$MODO" = atualizar ]; then
   # na atualização basta entrar de novo na sessão (o LightDM e o driver já estavam configurados)
-  FIM="$FIM\n\nSaia da sessão e entre de novo (ou super+alt+r recarrega o bspwm) para aplicar."
-  [ -d "$BACKUP" ] && FIM="$FIM\nConfigs anteriores: $BACKUP"
+  FIM="$FIM\n\n$(L "Log out and back in (or reload bspwm with super+alt+r) to apply it." "Saia da sessão e entre de novo (ou super+alt+r recarrega o bspwm) para aplicar.")"
+  [ -d "$BACKUP" ] && FIM="$FIM\n$(L "Previous configs" "Configs anteriores"): $BACKUP"
 elif [ "$VIDEO" = 3 ] || [ "$VIDEO" = 4 ]; then
   REINICIAR=1
-  FIM="$FIM\n\nO driver de vídeo é carregado no boot: reinicie com 'reboot'."
+  FIM="$FIM\n\n$(L "The video driver loads at boot: restart with 'reboot'." "O driver de vídeo é carregado no boot: reinicie com 'reboot'.")"
 fi
 if [ "$MODO" = atualizar ]; then
   :
 elif [ "$LOGIN" = 1 ]; then
   REINICIAR=1
-  FIM="$FIM\n\nReinicie com 'reboot' e a tela de login abre sozinha."
+  FIM="$FIM\n\n$(L "Restart with 'reboot' and the login screen comes up on its own." "Reinicie com 'reboot' e a tela de login abre sozinha.")"
 elif [ $AUTOX -eq 1 ]; then
-  FIM="$FIM\n\nEntre como '$USUARIO' no ttyv0 e o bspwm abre sozinho."
+  FIM="$FIM\n\n$(L "Log in as '$USUARIO' on ttyv0 and bspwm starts on its own." "Entre como '$USUARIO' no ttyv0 e o bspwm abre sozinho.")"
 else
-  FIM="$FIM\n\nEntre como '$USUARIO' e rode: startx"
+  FIM="$FIM\n\n$(L "Log in as '$USUARIO' and run: startx" "Entre como '$USUARIO' e rode: startx")"
 fi
-FIM="$FIM\n\nAtalhos: super+Enter terminal, super+Espaço menu, alt+F1 ajuda\nApps: super+b Firefox, super+f Thunar, nvim (AstroNvim)\nLog: $LOG"
+FIM="$FIM\n\n$(L "Shortcuts: super+Enter terminal, super+Space menu, alt+F1 help" "Atalhos: super+Enter terminal, super+Espaço menu, alt+F1 ajuda")\nApps: super+b Firefox, super+f Thunar, nvim (AstroNvim)\nLog: $LOG"
 
 INSTALANDO=0
 exec 1>&3 2>&4
 if [ "$UI" = dialog ]; then
   if [ $REINICIAR -eq 1 ]; then
-    if dlg "Pronto" --yes-label "Reiniciar agora" --no-label Depois --default-no --yesno "$FIM" 0 "$LARG"; then
+    if dlg "$(L Done Pronto)" --yes-label "$(L "Restart now" "Reiniciar agora")" --no-label "$(L Later Depois)" --default-no --yesno "$FIM" 0 "$LARG"; then
       clear; shutdown -r now; exit 0
     fi
   else
-    dlg "Pronto" --ok-label Fechar --msgbox "$FIM" 0 "$LARG" || true
+    dlg "$(L Done Pronto)" --ok-label "$(L Close Fechar)" --msgbox "$FIM" 0 "$LARG" || true
   fi
   clear
 fi
-titulo "Pronto"
+titulo "$(L Done Pronto)"
 _linhas "$(_t "$FIM")"

@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Discussion on r/freebsd
+    url: https://www.reddit.com/r/freebsd/comments/1ydzf2c/freebsd_15_from_fresh_install_to_a_bspwm_desktop/
+    about: Questions and general feedback / Dúvidas e comentários gerais

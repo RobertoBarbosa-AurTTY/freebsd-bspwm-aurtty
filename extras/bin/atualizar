@@ -13,8 +13,16 @@ set -eu
 MANTER=5
 cor() { printf '\033[%sm%s\033[0m\n' "$1" "$2"; }
 
+# idioma: AURTTY_LANG, o da instalação (instalações antigas: pt) ou o do ambiente
+CONF=/usr/local/etc/freebsd-bspwm-aurtty.conf
+IDIOMA=${AURTTY_LANG:-$(sed -n "s/^IDIOMA='\{0,1\}\([a-z]*\)'\{0,1\}$/\1/p" "$CONF" 2>/dev/null | head -n 1)}
+if [ -z "$IDIOMA" ]; then
+    if [ -r "$CONF" ]; then IDIOMA=pt; else case ${LANG:-} in pt*) IDIOMA=pt ;; *) IDIOMA=en ;; esac; fi
+fi
+L() { if [ "$IDIOMA" = pt ]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
+
 if [ "$(id -u)" -ne 0 ]; then
-    echo "atualizar precisa de root (senha do root):"
+    L "atualizar needs root (root password):" "atualizar precisa de root (senha do root):"; echo
     exec su root -c "$0 $*"
 fi
 
@@ -25,44 +33,59 @@ zfs_raiz() {
 copias() { bectl list -H 2>/dev/null | awk '$1 ~ /^antes-/ {print $1}' | sort; }
 
 case ${1:-} in
-    --lista)
-        zfs_raiz || { echo "sem ZFS: não há cópias"; exit 0; }
+    --lista|--list)
+        zfs_raiz || { L "no ZFS: there are no snapshots" "sem ZFS: não há cópias"; echo; exit 0; }
         bectl list; exit 0 ;;
-    --voltar)
-        zfs_raiz || { cor '1;31' "sem ZFS: não há cópia para voltar"; exit 1; }
+    --voltar|--rollback)
+        zfs_raiz || { cor '1;31' "$(L "no ZFS: there is no snapshot to roll back to" "sem ZFS: não há cópia para voltar")"; exit 1; }
         ultima=$(copias | tail -1)
-        [ -n "$ultima" ] || { cor '1;31' "nenhuma cópia antes-* encontrada"; exit 1; }
+        [ -n "$ultima" ] || { cor '1;31' "$(L "no antes-* snapshot found" "nenhuma cópia antes-* encontrada")"; exit 1; }
         bectl activate "$ultima"
-        cor '1;32' "o próximo boot usa '$ultima'. Reinicie com: reboot"
+        cor '1;32' "$(L "the next boot uses '$ultima'. Restart with: reboot" "o próximo boot usa '$ultima'. Reinicie com: reboot")"
         exit 0 ;;
     -h|--help)
-        sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        if [ "$IDIOMA" = pt ]; then
+            sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+        else
+            cat <<'HELP'
+atualizar: upgrades FreeBSD and the packages, with "undo"
+freebsd-bspwm-aurtty
+
+On ZFS it first snapshots the whole system (a boot environment).
+If the upgrade breaks something, go back to the snapshot:
+  in the boot menu: option 8 (Boot Environments), pick "antes-<date>", or
+  atualizar --rollback         (activates the latest snapshot; then reboot)
+  atualizar --list             (lists the snapshots)
+Keeps the 5 most recent snapshots. Without ZFS it upgrades without one (asks first).
+HELP
+        fi
+        exit 0 ;;
 esac
 
 if zfs_raiz; then
     be="antes-$(date +%Y%m%d-%H%M%S)"
     bectl create "$be"
-    cor '1;32' "cópia do sistema criada: $be  (para voltar: atualizar --voltar)"
+    cor '1;32' "$(L "system snapshot created: $be  (to go back: atualizar --rollback)" "cópia do sistema criada: $be  (para voltar: atualizar --voltar)")"
     # guarda só as $MANTER mais recentes
     n=$(copias | wc -l)
     if [ "$n" -gt "$MANTER" ]; then
         copias | head -n $((n - MANTER)) | while read -r velha; do
-            bectl destroy -o "$velha" && echo "cópia antiga removida: $velha"
+            bectl destroy -o "$velha" && echo "$(L "old snapshot removed" "cópia antiga removida"): $velha"
         done
     fi
 else
-    cor '1;33' "aviso: o sistema não está em ZFS, então não dá para tirar a cópia antes."
-    printf 'atualizar mesmo assim? (s/N) '; read -r r
-    [ "$r" = s ] || exit 0
+    cor '1;33' "$(L "warning: the system is not on ZFS, so no snapshot can be taken first." "aviso: o sistema não está em ZFS, então não dá para tirar a cópia antes.")"
+    printf '%s ' "$(L "upgrade anyway? (y/N)" "atualizar mesmo assim? (s/N)")"; read -r r
+    case $r in [sSyY]*) ;; *) exit 0 ;; esac
 fi
 
 # sistema base: freebsd-update (instalação clássica) ou pkg (pkgbase)
 if pkg info -e FreeBSD-runtime 2>/dev/null; then
-    cor '1;34' "sistema base via pkg (pkgbase): atualizado junto com os pacotes"
+    cor '1;34' "$(L "base system via pkg (pkgbase): upgraded together with the packages" "sistema base via pkg (pkgbase): atualizado junto com os pacotes")"
 else
-    cor '1;34' "atualizando o sistema base (freebsd-update)..."
+    cor '1;34' "$(L "upgrading the base system (freebsd-update)..." "atualizando o sistema base (freebsd-update)...")"
     PAGER=cat freebsd-update --not-running-from-cron fetch install || true
 fi
-cor '1;34' "atualizando os pacotes..."
+cor '1;34' "$(L "upgrading the packages..." "atualizando os pacotes...")"
 pkg upgrade -y
-cor '1;32' "pronto. Se algo mudou no kernel, reinicie com: reboot"
+cor '1;32' "$(L "done. If the kernel changed, restart with: reboot" "pronto. Se algo mudou no kernel, reinicie com: reboot")"

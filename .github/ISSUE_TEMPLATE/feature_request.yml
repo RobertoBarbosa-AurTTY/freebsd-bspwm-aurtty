@@ -1,0 +1,20 @@
+name: Idea or improvement
+description: Suggest a feature, an app or a change / Sugira uma função, um app ou uma mudança
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like? / O que você gostaria?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is it useful? / Por que é útil?
+  - type: checkboxes
+    id: freebsd
+    attributes:
+      label: FreeBSD
+      options:
+        - label: The app or tool is available in FreeBSD pkg / O app está no pkg do FreeBSD

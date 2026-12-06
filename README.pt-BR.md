@@ -87,9 +87,10 @@ Responda às perguntas, espere terminar e rode `reboot`. Com o LightDM, a tela d
 
 | Pergunta | Padrão | Observações |
 |---|---|---|
+| Idioma | pelo `$LANG` | Inglês ou português, para o instalador e os comandos auxiliares. Fica salvo para o `--atualizar`; `AURTTY_LANG=pt` pula a pergunta |
 | Usuário (existente ou novo) | — | Usuário novo entra nos grupos `wheel` e `video` |
 | Senha do usuário | — | Só para usuário novo, com confirmação |
-| Layout do teclado | `br` (ABNT2) | Gravado em `xorg.conf.d/10-teclado.conf` |
+| Layout do teclado | `br` (português) / `us` (inglês) | Gravado em `xorg.conf.d/10-teclado.conf`; `outro` aceita qualquer layout do XKB |
 | Driver de vídeo | detectado | `vesa` (VM com BIOS), `scfb` (UEFI sem driver), `drm-kmod` (Intel/AMD) ou `nvidia-driver` |
 | Como entrar | LightDM | Tela gráfica, login no `ttyv0` com autostart ou manual (`startx`) |
 | Terminal estilo AurTTY | sim | bash + oh-my-bash (powerline) + ble.sh + fzf-tab |
@@ -392,7 +393,7 @@ freebsd-bspwm-aurtty/
 
 ## 🩺 Solução de problemas
 
-Primeiro passo: `grep -i erro /var/log/freebsd-bspwm-aurtty.log`.
+Primeiro passo: `grep -iE 'erro|error' /var/log/freebsd-bspwm-aurtty.log`.
 
 | Sintoma | O que fazer |
 |---|---|
@@ -431,6 +432,12 @@ tools/gerar-icone-aurtty.py              # regenera a fonte de ícones
 ```
 
 O projeto não tem testes automatizados. A verificação usa o log do instalador, os checksums e um teste manual em VM.
+
+Texto novo no instalador passa pelo `L "English" "Português"` do `install.sh`, para os dois idiomas andarem juntos.
+
+### 🤖 Ajuda de IA
+
+Este projeto é desenvolvido com ajuda do **Claude** (Anthropic): partes dos scripts, os ports para FreeBSD dos scripts do desktop, as traduções, a documentação e o vídeo de demonstração (edição, legendas e uma trilha original sintetizada) foram feitos com assistência de IA, depois testados em VMs FreeBSD e revisados pelo mantenedor. Os commits feitos assim levam o trailer `Co-Authored-By: Claude`.
 
 <details>
 <summary><b>Diferenças em relação ao original (Arch)</b></summary>

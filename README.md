@@ -29,7 +29,7 @@
 - **One command, full desktop.** Xorg, bspwm, polybar, picom, rofi, LightDM, Firefox, Thunar and AstroNvim, with [gh0stzk](https://github.com/gh0stzk/dotfiles)'s **Emilia** theme ported to FreeBSD.
 - **TUI installer.** Menus built with `bsddialog` (from the base system), with VM and BIOS/UEFI detection to suggest the right video driver.
 - **Databases without Docker.** `devdb` runs PostgreSQL, MariaDB, Valkey and MongoDB, each in its own jail.
-- **Upgrades you can undo.** `atualizar` creates a ZFS boot environment before every upgrade. If something breaks, `atualizar --voltar` rolls it back.
+- **Upgrades you can undo.** `atualizar` creates a ZFS boot environment before every upgrade. If something breaks, `atualizar --rollback` rolls it back.
 - **Reproducible.** Everything that doesn't come from `pkg` has a pinned version and SHA-256. The script logs the whole install and backs up your old configs.
 - **A polished terminal.** bash + oh-my-bash + ble.sh + fzf-tab, with an animated cosmic figure in every new terminal.
 - **A complete bar.** Music controls (MPD), a pending-updates counter, a power menu with a shutdown timer, graphical RAM and disk monitors, a Plank dock and particle effects when windows open and close.
@@ -46,7 +46,7 @@
 > This is a **study and development workstation**, not a hardened appliance. The script **does not configure a firewall** (use `pf` for that, as described in the *Firewalls* chapter of the Handbook). `devdb` databases use development credentials and must stay on the local machine.
 
 > [!TIP]
-> Some command names and installer prompts are in Portuguese (`atualizar` = *update*, `devdb criar` = *create*). Every one of them is translated below.
+> The installer speaks **English or Portuguese**: the first screen asks, with the language of your system already selected (`AURTTY_LANG=en` skips the question). Commands accept English names too (`devdb create`, `atualizar --rollback`, `install.sh --update`).
 
 ---
 
@@ -90,9 +90,10 @@ Answer the questions, wait for it to finish and run `reboot`. With LightDM, the 
 
 | Question | Default | Notes |
 |---|---|---|
+| Language | from `$LANG` | English or Portuguese, for the installer and the helper commands. Saved for `--update` |
 | User (existing or new) | — | A new user is added to the `wheel` and `video` groups |
 | User password | — | Only for a new user, with confirmation |
-| Keyboard layout | `br` (ABNT2) | Written to `xorg.conf.d/10-teclado.conf`; pick `us` or any other layout |
+| Keyboard layout | `us` (English) / `br` (Portuguese) | Written to `xorg.conf.d/10-teclado.conf`; `other` takes any XKB layout (`gb`, `de`, `fr`...) |
 | Video driver | detected | `vesa` (VM with BIOS), `scfb` (UEFI without a driver), `drm-kmod` (Intel/AMD) or `nvidia-driver` |
 | How to log in | LightDM | Graphical login, autostart on `ttyv0`, or manual (`startx`) |
 | AurTTY-style terminal | yes | bash + oh-my-bash (powerline) + ble.sh + fzf-tab |
@@ -117,13 +118,13 @@ Without an interactive terminal, or with `AURTTY_TEXTO=1 sh install.sh`, the sam
 When the repository changes, there's no need to reinstall. As root:
 
 ```sh
-aurtty-update        # git pull + show what's new + sh install.sh --atualizar
+aurtty-update        # git pull + show what's new + sh install.sh --update
 ```
 
 Then log out and back in, or reload with `super + alt + r`. No reboot needed.
 
 <details>
-<summary><b>What <code>--atualizar</code> does</b></summary>
+<summary><b>What <code>--update</code> does</b></summary>
 
 - **Asks nothing:** it reuses the answers saved in `/usr/local/etc/freebsd-bspwm-aurtty.conf` and shows a summary with **Update** or **Change options**.
 - **Installs only the new packages** on the list.
@@ -132,7 +133,7 @@ Then log out and back in, or reload with `super + alt + r`. No reboot needed.
 - **Removes the firewall from older versions:** if `/etc/pf.conf` was created by this project, it's deleted and pf is turned off. A `pf.conf` of your own is left alone.
 - Old installs without the answers file ask the questions the first time (this needs a terminal: the console or `ssh -t`).
 
-Manual steps: `cd <clone dir> && git pull && sh install.sh --atualizar`. Help: `sh install.sh --help`.
+Manual steps: `cd <clone dir> && git pull && sh install.sh --update` (`--atualizar` also works). Help: `sh install.sh --help`.
 
 </details>
 
@@ -233,10 +234,11 @@ Also: `TAB` opens fzf with a preview (`eza` for folders, `bat` for files), `Ctrl
 FreeBSD has no Docker. `devdb` creates a **thin** Bastille jail for each database, reachable at `127.0.0.1`:
 
 ```sh
-devdb criar postgres     # create; also mysql, valkey, mongo
-devdb lista              # list databases and their state
+devdb create postgres    # also mysql, valkey, mongo
+devdb list               # databases and their state
 devdb shell <db>
-devdb parar | iniciar | apagar <db>     # stop | start | delete
+devdb stop | start | remove <db>
+# the Portuguese names also work: criar, lista, parar, iniciar, apagar
 ```
 
 | Database | Port | Connection |
@@ -254,7 +256,7 @@ devdb parar | iniciar | apagar <db>     # stop | start | delete
 - Before creating a jail, the script checks the port with `sockstat -4l -p` and refuses if it's in use.
 - PostgreSQL gets its own `sysvshm`, `sysvsem` and `sysvmsg` inside the jail.
 - Jails start at boot (`bastille_enable=YES`).
-- The first `criar` downloads the base system for the host's version, once per version.
+- The first `create` downloads the base system for the host's version, once per version.
 - Needs root, requested via `su`. Log at `/var/log/devdb.log`.
 
 > [!WARNING]
@@ -265,9 +267,10 @@ devdb parar | iniciar | apagar <db>     # stop | start | delete
 ### `atualizar`: system and package upgrades with rollback
 
 ```sh
-atualizar            # upgrade FreeBSD and packages
-atualizar --lista    # list snapshots (boot environments)
-atualizar --voltar   # roll back to the latest snapshot and ask for a reboot
+atualizar              # upgrade FreeBSD and packages
+atualizar --list       # list snapshots (boot environments)
+atualizar --rollback   # roll back to the latest snapshot and ask for a reboot
+# Portuguese aliases: --lista, --voltar
 ```
 
 - On **ZFS**, it first creates the boot environment `antes-<date>` (*before-*) and keeps the 5 most recent. You can also roll back from the boot menu (option 8).
@@ -395,7 +398,7 @@ freebsd-bspwm-aurtty/
 
 ## 🩺 Troubleshooting
 
-First step: `grep -i erro /var/log/freebsd-bspwm-aurtty.log` (the log is in Portuguese; `erro` = *error*).
+First step: `grep -iE 'error|erro' /var/log/freebsd-bspwm-aurtty.log`.
 
 | Symptom | What to do |
 |---|---|
@@ -411,7 +414,7 @@ First step: `grep -i erro /var/log/freebsd-bspwm-aurtty.log` (the log is in Port
 | Terminal has no theme | The shell must be bash: `echo $SHELL` |
 | `devdb` fails | `/var/log/devdb.log`, `bastille list`, `sockstat -4l` |
 | Jail doesn't come back after boot | `sysrc -n bastille_enable` should print `YES` |
-| An upgrade broke something | `atualizar --voltar` + `reboot` (ZFS), or option 8 in the boot menu |
+| An upgrade broke something | `atualizar --rollback` + `reboot` (ZFS), or option 8 in the boot menu |
 | I want my old configs back | `~/.config-backup-<date>` |
 
 ---
@@ -434,6 +437,12 @@ tools/gerar-icone-aurtty.py              # regenerate the icon font
 ```
 
 The project has no automated tests. Verification relies on the installer log, the checksums and a manual VM test.
+
+New installer text goes through `L "English" "Português"` in `install.sh`, so both languages stay in step.
+
+### 🤖 AI assistance
+
+This project is developed with help from **Claude** (Anthropic): parts of the scripts, the FreeBSD ports of the desktop scripts, the translations, the docs and the demo video (editing, captions and an original synthesized soundtrack) were made with AI assistance, then tested on FreeBSD VMs and reviewed by the maintainer. Commits made this way carry a `Co-Authored-By: Claude` trailer.
 
 <details>
 <summary><b>Differences from the original (Arch)</b></summary>

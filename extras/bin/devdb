@@ -15,26 +15,62 @@
 # bancos: postgres · mysql · valkey (Redis) · mongo
 set -eu
 
-uso() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+# idioma: AURTTY_LANG, o da instalação (instalações antigas: pt) ou o do ambiente
+CONF=/usr/local/etc/freebsd-bspwm-aurtty.conf
+IDIOMA=${AURTTY_LANG:-$(sed -n "s/^IDIOMA='\{0,1\}\([a-z]*\)'\{0,1\}$/\1/p" "$CONF" 2>/dev/null | head -n 1)}
+if [ -z "$IDIOMA" ]; then
+    if [ -r "$CONF" ]; then IDIOMA=pt; else case ${LANG:-} in pt*) IDIOMA=pt ;; *) IDIOMA=en ;; esac; fi
+fi
+L() { if [ "$IDIOMA" = pt ]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
+
+uso() {
+    if [ "$IDIOMA" = pt ]; then
+        sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+    else
+        cat <<'HELP'
+devdb: development databases in FreeBSD jails (instead of Docker)
+freebsd-bspwm-aurtty
+
+Each database runs in its own jail (Bastille, "thin" jail), isolated from the
+system but on the host network: connect to 127.0.0.1 on the default port.
+
+  devdb create <db>     create the jail, install and start the database
+  devdb stop   <db>     stop the jail
+  devdb start  <db>     start it again
+  devdb remove <db>     delete the jail and all its data
+  devdb shell  <db>     open a shell inside the jail
+  devdb list            database jails and their state
+
+databases: postgres · mysql · valkey (Redis) · mongo
+(the Portuguese names criar/parar/iniciar/apagar/lista also work)
+HELP
+    fi
+    exit "${1:-0}"
+}
 cor() { printf '\033[%sm%s\033[0m\n' "$1" "$2"; }
 erro() { cor '1;31' "devdb: $*" >&2; exit 1; }
 
 [ $# -ge 1 ] || uso 1
 acao=$1; banco=${2:-}
+# English names for the actions
+case $acao in
+    create) acao=criar ;; stop) acao=parar ;; start) acao=iniciar ;;
+    remove|delete|destroy) acao=apagar ;; list) acao=lista ;; help) acao=ajuda ;;
+esac
 
 # precisa de root: pede a senha uma vez (o FreeBSD não vem com sudo)
 if [ "$(id -u)" -ne 0 ]; then
     case $acao in -h|--help|ajuda) uso ;; esac
-    echo "devdb precisa de root (senha do root):"
+    L "devdb needs root (root password):" "devdb precisa de root (senha do root):"; echo
     exec su root -c "$0 $*"
 fi
 
-command -v bastille >/dev/null || erro "bastille não instalado (pkg install bastille)"
+command -v bastille >/dev/null || erro "$(L "bastille is not installed (pkg install bastille)" "bastille não instalado (pkg install bastille)")"
 LOG=/var/log/devdb.log
 # roda o bastille em silêncio; se falhar, mostra o fim do log
 b() {
     echo ">> bastille $*" >>"$LOG"
-    bastille "$@" >>"$LOG" 2>&1 || { tail -15 "$LOG" >&2; erro "falhou: bastille $* (log: $LOG)"; }
+    bastille "$@" >>"$LOG" 2>&1 || { tail -15 "$LOG" >&2; erro "$(L failed falhou): bastille $* (log: $LOG)"; }
 }
 REL=$(freebsd-version -u | sed 's/-p[0-9]*$//')
 J="devdb-$banco"
@@ -42,11 +78,12 @@ J="devdb-$banco"
 porta() {
     case $1 in
         postgres) echo 5432 ;; mysql) echo 3306 ;; valkey) echo 6379 ;; mongo) echo 27017 ;;
-        *) erro "banco desconhecido: $1 (postgres, mysql, valkey ou mongo)" ;;
+        *) erro "$(L "unknown database: $1 (postgres, mysql, valkey or mongo)" "banco desconhecido: $1 (postgres, mysql, valkey ou mongo)")" ;;
     esac
 }
 
 existe() { [ -d "/usr/local/bastille/jails/$J" ]; }
+nao_existe() { erro "$(L "$J does not exist" "$J não existe")"; }
 
 conexao() {
     case $banco in
@@ -59,21 +96,21 @@ conexao() {
 
 criar() {
     p=$(porta "$banco")
-    existe && { cor '1;33' "$J já existe"; conexao; return; }
+    existe && { cor '1;33' "$(L "$J already exists" "$J já existe")"; conexao; return; }
     if sockstat -4l -p "$p" 2>/dev/null | awk 'NR>1' | grep -q .; then
-        erro "a porta $p já está em uso neste computador"
+        erro "$(L "port $p is already in use on this computer" "a porta $p já está em uso neste computador")"
     fi
     sysrc -q bastille_enable=YES >/dev/null
     if [ ! -d "/usr/local/bastille/releases/$REL" ]; then
-        cor '1;34' "baixando o sistema base $REL para as jails (uma vez só)..."
+        cor '1;34' "$(L "downloading the $REL base system for the jails (only once)..." "baixando o sistema base $REL para as jails (uma vez só)...")"
         b bootstrap "$REL"
     fi
-    cor '1;34' "criando a jail $J..."
+    cor '1;34' "$(L "creating jail $J..." "criando a jail $J...")"
     b create "$J" "$REL" inherit
     # memória compartilhada do System V própria da jail (Postgres precisa)
     for k in sysvshm sysvsem sysvmsg; do b config "$J" set "$k" new; done
     b restart "$J"
-    cor '1;34' "instalando $banco..."
+    cor '1;34' "$(L "installing $banco..." "instalando $banco...")"
     case $banco in
         postgres)
             b pkg "$J" install -y postgresql17-server
@@ -98,19 +135,19 @@ criar() {
             b sysrc "$J" mongod_enable=YES
             b service "$J" mongod start ;;
     esac
-    cor '1;32' "pronto: $(conexao)"
+    cor '1;32' "$(L ready pronto): $(conexao)"
 }
 
 case $acao in
     criar)   [ -n "$banco" ] || uso 1; porta "$banco" >/dev/null; criar ;;
-    parar)   [ -n "$banco" ] || uso 1; existe || erro "$J não existe"; b stop "$J"; cor '1;32' "$J parada" ;;
-    iniciar) [ -n "$banco" ] || uso 1; existe || erro "$J não existe"; b start "$J"; cor '1;32' "$J rodando: $(conexao)" ;;
+    parar)   [ -n "$banco" ] || uso 1; existe || nao_existe; b stop "$J"; cor '1;32' "$J $(L stopped parada)" ;;
+    iniciar) [ -n "$banco" ] || uso 1; existe || nao_existe; b start "$J"; cor '1;32' "$J $(L running rodando): $(conexao)" ;;
     apagar)
-        [ -n "$banco" ] || uso 1; existe || erro "$J não existe"
-        printf 'apagar %s e TODOS os dados dele? (s/N) ' "$J"; read -r r
-        [ "$r" = s ] || exit 0
-        b destroy -a -y "$J"; cor '1;32' "$J apagada" ;;
-    shell)   [ -n "$banco" ] || uso 1; existe || erro "$J não existe"; exec bastille console "$J" ;;
+        [ -n "$banco" ] || uso 1; existe || nao_existe
+        printf '%s ' "$(L "delete $J and ALL its data? (y/N)" "apagar $J e TODOS os dados dele? (s/N)")"; read -r r
+        case $r in [sSyY]*) ;; *) exit 0 ;; esac
+        b destroy -a -y "$J"; cor '1;32' "$J $(L deleted apagada)" ;;
+    shell)   [ -n "$banco" ] || uso 1; existe || nao_existe; exec bastille console "$J" ;;
     lista)   bastille list 2>/dev/null | awk 'NR==1 || $2 ~ /^devdb-/' ;;
     -h|--help|ajuda) uso ;;
     *) uso 1 ;;

@@ -1,0 +1,71 @@
+name: Bug report
+description: Something failed during the install or on the desktop / Algo falhou na instalação ou no desktop
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing! English or Portuguese are both fine.
+        Obrigado por testar! Pode escrever em inglês ou português.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / O que aconteceu?
+      description: What you did, what you expected and what you got.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: FreeBSD version
+      description: Output of `freebsd-version -ku`
+      placeholder: 15.1-RELEASE-p8
+    validations:
+      required: true
+  - type: dropdown
+    id: machine
+    attributes:
+      label: Machine / Máquina
+      options:
+        - VM (QEMU/KVM, bhyve, VirtualBox, VMware...)
+        - Real hardware with Intel graphics
+        - Real hardware with AMD graphics
+        - Real hardware with NVIDIA graphics
+        - Other / Outro
+    validations:
+      required: true
+  - type: dropdown
+    id: video
+    attributes:
+      label: Video option picked in the installer / Opção de vídeo escolhida
+      options:
+        - 1 vesa (VM with BIOS)
+        - 2 scfb (UEFI, no driver)
+        - 3 drm-kmod (Intel/AMD)
+        - 4 NVIDIA
+    validations:
+      required: true
+  - type: dropdown
+    id: fs
+    attributes:
+      label: Root filesystem
+      options:
+        - ZFS
+        - UFS
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: Graphics card / Placa de vídeo
+      description: "Real hardware only: `pciconf -lv | grep -B3 -i vga`"
+  - type: textarea
+    id: log
+    attributes:
+      label: Installer log / Log do instalador
+      description: "Last lines of the log: `tail -n 60 /var/log/freebsd-bspwm-aurtty.log`"
+      render: text
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or anything else / Capturas ou algo mais

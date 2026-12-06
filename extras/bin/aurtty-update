@@ -1,28 +1,34 @@
 #!/bin/sh
-# freebsd-bspwm-aurtty: atualiza uma instalação existente.
-# Baixa a versão nova do repositório (git pull) e roda install.sh --atualizar,
+# freebsd-bspwm-aurtty: atualiza uma instalação existente / updates an existing install.
+# Baixa a versão nova do repositório (git pull) e roda install.sh --update,
 # que reaplica configs, temas, scripts e pacotes novos com as respostas salvas.
-# Uso (como root): aurtty-update
+# Uso / usage (como root / as root): aurtty-update
 set -eu
 CONF=/usr/local/etc/freebsd-bspwm-aurtty.conf
 
-[ "$(id -u)" -eq 0 ] || { echo "rode como root (su -)" >&2; exit 1; }
-[ -r "$CONF" ] || { echo "não achei $CONF: rode o install.sh da pasta do repositório" >&2; exit 1; }
+IDIOMA=${AURTTY_LANG:-$(sed -n "s/^IDIOMA='\{0,1\}\([a-z]*\)'\{0,1\}$/\1/p" "$CONF" 2>/dev/null | head -n 1)}
+if [ -z "$IDIOMA" ]; then
+  if [ -r "$CONF" ]; then IDIOMA=pt; else case ${LANG:-} in pt*) IDIOMA=pt ;; *) IDIOMA=en ;; esac; fi
+fi
+L() { if [ "$IDIOMA" = pt ]; then printf '%s\n' "$2"; else printf '%s\n' "$1"; fi; }
+
+[ "$(id -u)" -eq 0 ] || { L "run it as root (su -)" "rode como root (su -)" >&2; exit 1; }
+[ -r "$CONF" ] || { L "$CONF not found: run install.sh from the repository folder" "não achei $CONF: rode o install.sh da pasta do repositório" >&2; exit 1; }
 
 RAIZ=$(awk -F= '$1 == "RAIZ" { gsub(/\047/, "", $2); print $2 }' "$CONF")
-[ -d "$RAIZ/.git" ] || { echo "repositório não encontrado em '$RAIZ' (clone de novo e rode sh install.sh --atualizar)" >&2; exit 1; }
+[ -d "$RAIZ/.git" ] || { L "repository not found in '$RAIZ' (clone it again and run sh install.sh --update)" "repositório não encontrado em '$RAIZ' (clone de novo e rode sh install.sh --atualizar)" >&2; exit 1; }
 
 cd "$RAIZ"
 ANTES=$(git rev-parse HEAD)
-echo ">> baixando a versão nova em $RAIZ"
+L ">> downloading the new version in $RAIZ" ">> baixando a versão nova em $RAIZ"
 if ! git pull --ff-only; then
-  echo "git pull falhou: há mudanças locais na pasta? (git status)" >&2
+  L "git pull failed: are there local changes in the folder? (git status)" "git pull falhou: há mudanças locais na pasta? (git status)" >&2
   exit 1
 fi
 if [ "$(git rev-parse HEAD)" = "$ANTES" ]; then
-  echo ">> já estava na versão mais nova; reaplicando mesmo assim"
+  L ">> already on the newest version; reapplying anyway" ">> já estava na versão mais nova; reaplicando mesmo assim"
 else
-  echo ">> novidades:"
+  L ">> what's new:" ">> novidades:"
   git log --oneline "$ANTES..HEAD"
 fi
-exec sh "$RAIZ/install.sh" --atualizar
+exec sh "$RAIZ/install.sh" --update
